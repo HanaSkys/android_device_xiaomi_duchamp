@@ -13,6 +13,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -46,6 +47,9 @@ class GameSpaceService : Service() {
     private var maxTempTenths = Int.MIN_VALUE
     private var fpsSum = 0L
     private var fpsCount = 0
+    private var wattsSum = 0.0
+    private var wattsCount = 0
+    private var engine: FpsEngine? = null
 
     private val evaluate = Runnable { evaluateForeground() }
     private val endSession = Runnable { stopSession() }
@@ -55,6 +59,8 @@ class GameSpaceService : Service() {
             if (sessionPkg == null) return
             val m = GameMetrics.read(this@GameSpaceService)
             m.fps?.let { fpsSum += it; fpsCount++ }
+            // Only on battery: while charging the current says nothing about the game.
+            if (m.watts != null && !isPlugged()) { wattsSum += m.watts; wattsCount++ }
             val tenths = m.tempC?.let { (it * 10).toInt() }
                 ?: BatteryInfo.Snapshot(batteryIntent()).takeIf { it.hasTemp }?.tempTenths
             tenths?.let { maxTempTenths = maxOf(maxTempTenths, it) }
@@ -90,6 +96,8 @@ class GameSpaceService : Service() {
                     overlay.refreshTiles()
                 }
             }
+            GameSpaceSettings.KEY_ENGINE_MODE, GameSpaceSettings.KEY_ENGINE_PRIORITY ->
+                handler.post { restartEngine() }
         }
     }
 
@@ -204,6 +212,7 @@ class GameSpaceService : Service() {
         recordOriginals(pkg)
         applyTweaks()
         resetStats()
+        startEngine(pkg)
         overlay.onSessionStart(labelOf(pkg))
         handler.removeCallbacks(poll)
         handler.post(poll)
@@ -212,9 +221,11 @@ class GameSpaceService : Service() {
     private fun switchGame(pkg: String) {
         Log.i(TAG, "Game switched: $sessionPkg -> $pkg")
         saveStats()
+        stopEngine()
         sessionPkg = pkg
         prefs.edit().putString(GameSpaceSettings.KEY_SESSION_PKG, pkg).commit()
         resetStats()
+        startEngine(pkg)
         overlay.onSessionStart(labelOf(pkg))
     }
 
@@ -224,6 +235,7 @@ class GameSpaceService : Service() {
         handler.removeCallbacks(poll)
         overlay.onSessionEnd()
         saveStats()
+        stopEngine()
         restoreOriginals()
         sessionPkg = null
     }
@@ -329,9 +341,33 @@ class GameSpaceService : Service() {
         }
     }
 
+    // --- Hanita FPS Engine ----------------------------------------------------------------------
+
+    private fun startEngine(pkg: String) {
+        val mode = GameSpaceSettings.engineMode(this)
+        if (mode == FpsEngine.MODE_OFF || !FpsEngine.isAvailable()) return
+        engine = FpsEngine(prefs, pkg, mode, GameSpaceSettings.enginePriority(this))
+            .takeIf { it.start() }
+    }
+
+    /** Closing the engine makes the kernel drop all of its ceilings. */
+    private fun stopEngine() {
+        engine?.stop()
+        engine = null
+    }
+
+    private fun restartEngine() {
+        val pkg = sessionPkg ?: return
+        stopEngine()
+        startEngine(pkg)
+    }
+
     // --- Session summary -----------------------------------------------------------------------
 
     private fun batteryIntent() = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+    private fun isPlugged() =
+        (batteryIntent()?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
 
     private fun resetStats() {
         val b = BatteryInfo.Snapshot(batteryIntent())
@@ -340,6 +376,8 @@ class GameSpaceService : Service() {
         maxTempTenths = Int.MIN_VALUE
         fpsSum = 0L
         fpsCount = 0
+        wattsSum = 0.0
+        wattsCount = 0
     }
 
     private fun saveStats() {
@@ -354,6 +392,14 @@ class GameSpaceService : Service() {
             .putInt(GameSpaceSettings.KEY_LAST_BATTERY, b.level - startLevel)
             .putInt(GameSpaceSettings.KEY_LAST_MAX_TEMP, maxTempTenths)
             .putInt(GameSpaceSettings.KEY_LAST_FPS, if (fpsCount > 0) (fpsSum / fpsCount).toInt() else -1)
+            .putInt(GameSpaceSettings.KEY_LAST_WATTS,
+                if (wattsCount > 0) (wattsSum / wattsCount * 1000).toInt() else -1)
+            .also { editor ->
+                val e = engine?.summary()
+                editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_TARGET, e?.target ?: -1)
+                editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_STABLE, e?.stablePercent ?: -1)
+                editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_CPU, e?.bigCeilingMhz ?: -1)
+            }
             .apply()
     }
 

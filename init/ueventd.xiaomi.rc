@@ -4,3 +4,6 @@ subsystem mi_display
     dirname /dev/mi_display
 
 /dev/mi_display/*         0666   root       graphics
+
+# Hanita FPS Engine: only system (XiaomiParts) may drive it
+/dev/hanita_pacer         0660   system     system

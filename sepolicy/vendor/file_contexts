@@ -55,3 +55,6 @@
 
 # Core Control
 /sys/devices/system/cpu/cpu[0-7]/online                       u:object_r:vendor_sysfs_corecontrol:s0
+
+# Hanita FPS Engine
+/dev/hanita_pacer                                             u:object_r:hanita_pacer_device:s0

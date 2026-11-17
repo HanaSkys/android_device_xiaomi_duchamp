@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.xiaomi.settings.R
+import com.xiaomi.settings.gamespace.FpsEngine
 import com.xiaomi.settings.gamespace.GameSpaceService
 import com.xiaomi.settings.gamespace.GameSpaceSettings
 import com.xiaomi.settings.touch.HighTouchPolling
@@ -80,6 +81,18 @@ class HubGameSpaceActivity : HubPageActivity() {
         bindChoice(R.id.opt_size_s, GameSpaceSettings.KEY_MINI_SIZE, GameSpaceSettings.SIZE_SMALL)
         bindChoice(R.id.opt_size_m, GameSpaceSettings.KEY_MINI_SIZE, GameSpaceSettings.SIZE_MEDIUM)
         bindChoice(R.id.opt_size_l, GameSpaceSettings.KEY_MINI_SIZE, GameSpaceSettings.SIZE_LARGE)
+
+        // Hanita FPS Engine
+        ENGINE_MODES.forEach { (id, mode) -> bindChoice(id, GameSpaceSettings.KEY_ENGINE_MODE, mode) }
+        ENGINE_PRIORITIES.forEach { (id, p) -> bindChoice(id, GameSpaceSettings.KEY_ENGINE_PRIORITY, p) }
+        if (!FpsEngine.isAvailable()) {
+            // Not the Hanita kernel: show it, but it cannot be used.
+            findViewById<TextView>(R.id.gs_engine_body).setText(R.string.hub_gs_engine_missing)
+            (ENGINE_MODES.keys + ENGINE_PRIORITIES.keys).forEach { id ->
+                findViewById<View>(id).apply { isEnabled = false; isClickable = false }
+            }
+            findViewById<View>(R.id.gs_engine_options).alpha = 0.4f
+        }
     }
 
     private fun bindChoice(id: Int, key: String, value: Int) {
@@ -150,6 +163,13 @@ class HubGameSpaceActivity : HubPageActivity() {
         findViewById<View>(R.id.opt_size_m).isSelected = size == GameSpaceSettings.SIZE_MEDIUM
         findViewById<View>(R.id.opt_size_l).isSelected = size == GameSpaceSettings.SIZE_LARGE
 
+        val engineMode = GameSpaceSettings.engineMode(this)
+        ENGINE_MODES.forEach { (id, mode) -> findViewById<View>(id).isSelected = mode == engineMode }
+        val priority = GameSpaceSettings.enginePriority(this)
+        ENGINE_PRIORITIES.forEach { (id, p) -> findViewById<View>(id).isSelected = p == priority }
+        findViewById<View>(R.id.gs_engine_priority).alpha =
+            if (engineMode == FpsEngine.MODE_OFF) 0.4f else 1f
+
         refreshGames()
         refreshLastSession()
     }
@@ -218,9 +238,38 @@ class HubGameSpaceActivity : HubPageActivity() {
         findViewById<TextView>(R.id.gs_last_temp).text =
             if (maxTemp == Int.MIN_VALUE) getString(R.string.hub_health_unknown)
             else getString(R.string.hub_temp_short, maxTemp / 10f)
+
+        val engineLine = findViewById<TextView>(R.id.gs_last_engine)
+        val target = prefs.getInt(GameSpaceSettings.KEY_LAST_ENGINE_TARGET, -1)
+        val mw = prefs.getInt(GameSpaceSettings.KEY_LAST_WATTS, -1)
+        val parts = mutableListOf<String>()
+        if (target > 0) {
+            parts += getString(R.string.hub_gs_engine_last, target,
+                prefs.getInt(GameSpaceSettings.KEY_LAST_ENGINE_STABLE, 0),
+                prefs.getInt(GameSpaceSettings.KEY_LAST_ENGINE_CPU, 0) / 1000f)
+        }
+        if (mw > 0) parts += getString(R.string.hub_gs_watts_avg, mw / 1000f)
+        engineLine.text = parts.joinToString(" · ")
+        engineLine.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun openPicker() {
         startActivity(Intent(this, GamePickerActivity::class.java))
+    }
+
+    private companion object {
+        val ENGINE_MODES = linkedMapOf(
+            R.id.opt_eng_off to FpsEngine.MODE_OFF,
+            R.id.opt_eng_auto to FpsEngine.MODE_AUTO,
+            R.id.opt_eng_30 to 30,
+            R.id.opt_eng_60 to 60,
+            R.id.opt_eng_90 to 90,
+            R.id.opt_eng_120 to 120,
+        )
+        val ENGINE_PRIORITIES = linkedMapOf(
+            R.id.opt_eng_temp to FpsEngine.PRIORITY_TEMPERATURE,
+            R.id.opt_eng_balance to FpsEngine.PRIORITY_BALANCE,
+            R.id.opt_eng_smooth to FpsEngine.PRIORITY_SMOOTH,
+        )
     }
 }

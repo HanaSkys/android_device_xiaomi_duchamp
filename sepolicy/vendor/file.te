@@ -13,3 +13,6 @@ type vendor_sysfs_touch, fs_type, sysfs_type;
 
 # Core Control
 type vendor_sysfs_corecontrol, fs_type, sysfs_type;
+
+# Hanita FPS Engine (kernel Hanita, GED)
+type hanita_pacer_device, dev_type;

@@ -39,6 +39,10 @@ object GameSpaceSettings {
     const val SIZE_MEDIUM = 1
     const val SIZE_LARGE = 2
 
+    // Hanita FPS Engine (needs /dev/hanita_pacer from the Hanita kernel)
+    const val KEY_ENGINE_MODE = "engine_mode"           // FpsEngine.MODE_OFF / MODE_AUTO / FPS
+    const val KEY_ENGINE_PRIORITY = "engine_priority"   // FpsEngine.PRIORITY_*
+
     /** sconfig values, same ones the thermal profiles of XiaomiParts use. */
     const val THERMAL_KEEP = 0
     const val THERMAL_GAME = 19
@@ -64,6 +68,10 @@ object GameSpaceSettings {
     const val KEY_LAST_BATTERY = "last_battery_delta"
     const val KEY_LAST_MAX_TEMP = "last_max_temp_tenths"
     const val KEY_LAST_FPS = "last_fps_avg"
+    const val KEY_LAST_WATTS = "last_mw_avg"
+    const val KEY_LAST_ENGINE_TARGET = "last_engine_target"
+    const val KEY_LAST_ENGINE_STABLE = "last_engine_stable"
+    const val KEY_LAST_ENGINE_CPU = "last_engine_cpu_mhz"
 
     fun prefs(context: Context): SharedPreferences =
         context.createDeviceProtectedStorageContext()
@@ -93,6 +101,11 @@ object GameSpaceSettings {
     fun miniPosition(context: Context) = prefs(context).getInt(KEY_MINI_POS, POS_LEFT)
 
     fun miniSize(context: Context) = prefs(context).getInt(KEY_MINI_SIZE, SIZE_MEDIUM)
+
+    fun engineMode(context: Context) = prefs(context).getInt(KEY_ENGINE_MODE, FpsEngine.MODE_AUTO)
+
+    fun enginePriority(context: Context) =
+        prefs(context).getInt(KEY_ENGINE_PRIORITY, FpsEngine.PRIORITY_BALANCE)
 
     /** "On · 3 games" / "Off", for the Hub. */
     fun summary(context: Context): String {

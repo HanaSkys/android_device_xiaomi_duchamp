@@ -332,6 +332,157 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <TextView style="@style/HubSection" android:text="@string/hub_gs_section_engine" />
+
+            <LinearLayout
+                android:id="@+id/card_gs_engine"
+                style="@style/HubCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="false"
+                android:focusable="false"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView style="@style/HubIcon" android:src="@drawable/ic_hub_speed" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/HubCardTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/hub_gs_engine_title"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/gs_engine_body"
+                            style="@style/HubCardBody"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/hub_gs_engine_body" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/gs_engine_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                <TextView
+                    style="@style/HubCardBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/hub_gs_engine_target" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/opt_eng_off"
+                        style="@style/HubOption"
+                        android:layout_marginStart="0dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/hub_gs_engine_off" />
+                    <TextView
+                        android:id="@+id/opt_eng_auto"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="0dp"
+                        android:text="@string/hub_gs_engine_auto" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/opt_eng_30"
+                        style="@style/HubOption"
+                        android:layout_marginStart="0dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="30" />
+                    <TextView
+                        android:id="@+id/opt_eng_60"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="60" />
+                    <TextView
+                        android:id="@+id/opt_eng_90"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="90" />
+                    <TextView
+                        android:id="@+id/opt_eng_120"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="0dp"
+                        android:text="120" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/gs_engine_priority"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                <TextView
+                    style="@style/HubCardBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/hub_gs_engine_priority" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/opt_eng_temp"
+                        style="@style/HubOption"
+                        android:layout_marginStart="0dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/hub_gs_engine_temp" />
+                    <TextView
+                        android:id="@+id/opt_eng_balance"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/hub_gs_engine_balance" />
+                    <TextView
+                        android:id="@+id/opt_eng_smooth"
+                        style="@style/HubOption"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="0dp"
+                        android:text="@string/hub_gs_engine_smooth" />
+                </LinearLayout>
+
+                </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
             <TextView style="@style/HubSection" android:text="@string/hub_gs_section_overlay" />
 
             <LinearLayout
@@ -682,6 +833,15 @@
                     <TextView style="@style/HubStatLabel" android:text="@string/hub_gs_stat_max_temp" />
                 </LinearLayout>
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/gs_last_engine"
+                style="@style/HubCardBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

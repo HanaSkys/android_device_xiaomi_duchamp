@@ -36,4 +36,17 @@
     <string name="hub_gs_picker_sub">Game Space turns on when one of these opens</string>
     <string name="hub_gs_loading">Loading apps…</string>
     <string name="hub_gs_is_game">Game</string>
+    <string name="hub_gs_section_engine">Hanita FPS Engine</string>
+    <string name="hub_gs_engine_title">FPS Engine 🌸</string>
+    <string name="hub_gs_engine_body">Holds your game\'s frame rate with the lowest CPU it needs · cooler and longer battery</string>
+    <string name="hub_gs_engine_missing">Needs the Hanita kernel</string>
+    <string name="hub_gs_engine_target">Target</string>
+    <string name="hub_gs_engine_off">Off</string>
+    <string name="hub_gs_engine_auto">Auto</string>
+    <string name="hub_gs_engine_priority">Priority</string>
+    <string name="hub_gs_engine_temp">Temperature</string>
+    <string name="hub_gs_engine_balance">Balance</string>
+    <string name="hub_gs_engine_smooth">Smoothness</string>
+    <string name="hub_gs_engine_last">FPS Engine %1$d FPS · %2$d%% stable · CPU ≤ %3$.1f GHz</string>
+    <string name="hub_gs_watts_avg">%1$.1f W avg</string>
 </resources>
