@@ -23,11 +23,18 @@ import java.io.IOException
  * drops all of them as soon as the device is closed, so stopping the engine or
  * a crash of this process always leaves the system stock.
  *
- * Control loop, every [TICK_MS]:
- *  - FPS short of the target (or a hard stutter): give two steps back at once
- *    and wait [COOLDOWN_MS] before trying to lower again. If it happened right
- *    after a step down, that level is too low for this game: remember it.
- *  - FPS steady at the target for [HOLD_MS]: lower the ceiling one step.
+ * Control loop, every [TICK_MS] (GED updates its frame rate once a second):
+ *  - The goal is the target (the game's own cap in Auto, or the chosen one),
+ *    but never above what the game really reaches without our ceilings: many
+ *    games never hold their nominal cap, and asking for it would only keep
+ *    the engine from ever doing anything.
+ *  - Decisions use the median of the last [WINDOW] seconds, so single dips do
+ *    not count; loading screens and menus (far below the goal) are ignored.
+ *    "Short" also allows for the game's own jitter, measured without ceilings.
+ *  - Short twice in a row (once with Smoothness): two steps back at once, then
+ *    [COOLDOWN_MS] before lowering again. If that happens twice right after
+ *    stepping down to the same level, it is too low for this game: remember it.
+ *  - Median at the goal for [HOLD_MS]: lower the ceiling one step.
  */
 class FpsEngine(
     private val prefs: SharedPreferences,
@@ -60,22 +67,31 @@ class FpsEngine(
     private val clusters = CLUSTERS.mapNotNull { Cluster.load(it) }
     private val tolerance = TOLERANCE[priority] ?: TOLERANCE.getValue(PRIORITY_BALANCE)
     private val maxLevel = MAX_LEVEL[priority] ?: MAX_LEVEL.getValue(PRIORITY_BALANCE)
+    private val shortsToBackOff = if (priority == PRIORITY_SMOOTH) 1 else 2
     private val window = ArrayDeque<Int>()
-    private val learnedKey = "engine_max_level_$pkg"
+    private val learnedKey = "engine_v2_max_level_$pkg"
 
     private var dev: FileOutputStream? = null
     private var target = if (mode >= MIN_TARGET) mode else 0
+    /** What the game reaches without our ceilings (EMA, only measured at level 0). */
+    private var base = 0.0
+    private var jitter = 0.0
+    private var baseSamples = 0
+    private var shortStreak = 0
+    private val strikes = IntArray(RATIOS.size)
     private var level = 0
     private var learnedMax = maxLevel
     private var lastChange = 0L
     private var lastStepDown = 0L
     private var cooldownUntil = 0L
-    private var retargetRate = 0
-    private var retargetTicks = 0
+    private var raiseRate = 0
+    private var raiseTicks = 0
+    private var ticks = 0
 
     // Session numbers
     private var statTicks = 0
     private var statOnTarget = 0
+    private var goalSum = 0L
     private var bigCeilingSum = 0L
 
     data class Summary(val target: Int, val stablePercent: Int, val bigCeilingMhz: Int)
@@ -94,7 +110,7 @@ class FpsEngine(
             null
         } ?: return false
         // Give the remembered limit one more chance each session, the game may have changed.
-        learnedMax = (prefs.getInt(learnedKey, maxLevel) + 1).coerceIn(1, maxLevel)
+        learnedMax = (prefs.getInt(learnedKey, maxLevel) + 1).coerceIn(0, maxLevel)
         lastChange = SystemClock.elapsedRealtime()
         Log.i(TAG, "Started for $pkg: mode=$mode target=$target maxLevel=$learnedMax")
         handler.post(tick)
@@ -115,9 +131,9 @@ class FpsEngine(
     }
 
     fun summary(): Summary? {
-        if (statTicks < MIN_STAT_TICKS || target == 0) return null
+        if (statTicks < MIN_STAT_TICKS) return null
         return Summary(
-            target = target,
+            target = (goalSum / statTicks).toInt(),
             stablePercent = statOnTarget * 100 / statTicks,
             bigCeilingMhz = (bigCeilingSum / statTicks / 1000).toInt(),
         )
@@ -136,32 +152,51 @@ class FpsEngine(
         while (window.size > WINDOW) window.removeFirst()
         if (window.size < WINDOW) return
 
-        val avg = window.average()
-        val low = window.min()
+        val med = window.sorted()[WINDOW / 2].toDouble()
         val now = SystemClock.elapsedRealtime()
 
-        detectTarget(avg)
-        if (target == 0) return
+        detectTarget(med)
+        // Base: what the game reaches without ceilings (loading dips excluded).
+        if (level == 0 && med >= base * TRANSITION) {
+            if (baseSamples == 0) base = med else {
+                jitter += (kotlin.math.abs(med - base) - jitter) * BASE_ALPHA
+                base += (med - base) * BASE_ALPHA
+            }
+            baseSamples++
+        }
+        if (baseSamples < CALIBRATION) return
+        // No cap found (yet, or an uncapped game): what it reaches is the goal.
+        val goal = if (target > 0) minOf(target.toDouble(), base) else base
+        if (med < goal * TRANSITION) return // loading screen, menu, cutscene
+        val shortBelow = goal - maxOf(goal * (1 - tolerance), 2 * jitter + 1)
 
         statTicks++
-        if (fps >= target * ON_TARGET) statOnTarget++
+        goalSum += goal.toLong()
+        if (fps >= shortBelow) statOnTarget++ // within the game's normal range
         val big = clusters.last()
         bigCeilingSum += big.ceilingKhz(level).takeIf { it > 0 } ?: big.hwMaxKhz
 
-        val short = avg < target * tolerance || low < target * STUTTER
-        val steady = avg >= target * (tolerance + 0.02) && low >= target * STEADY_LOW
+        if (++ticks % STATUS_EVERY == 0) {
+            Log.i(TAG, "fps=${med.toInt()} goal=${goal.toInt()} target=$target " +
+                "jitter=${"%.1f".format(jitter)} level=$level/${minOf(maxLevel, learnedMax)} " +
+                "big<=${big.ceilingKhz(level) / 1000}MHz")
+        }
 
+        shortStreak = if (med < shortBelow) shortStreak + 1 else 0
         when {
-            short && level > 0 -> {
-                if (now - lastStepDown < BLAME_MS) {
-                    learnedMax = (level - 1).coerceAtLeast(1)
-                    Log.i(TAG, "Level $level too low for $pkg, limit now $learnedMax")
+            shortStreak >= shortsToBackOff && level > 0 -> {
+                shortStreak = 0
+                // Twice at the same level right after lowering: not just the game's jitter.
+                if (now - lastStepDown < BLAME_MS && ++strikes[level] >= STRIKES) {
+                    learnedMax = level - 1
+                    Log.i(TAG, "Level $level too low for $pkg (fps=${med.toInt()} " +
+                        "goal=${goal.toInt()}), limit now $learnedMax")
                 }
                 setLevel((level - 2).coerceAtLeast(0), now)
                 cooldownUntil = now + COOLDOWN_MS
             }
-            steady && now - lastChange >= HOLD_MS && now >= cooldownUntil &&
-                level < minOf(maxLevel, learnedMax) -> {
+            med >= shortBelow + 1 && now - lastChange >= HOLD_MS &&
+                now >= cooldownUntil && level < minOf(maxLevel, learnedMax) -> {
                 setLevel(level + 1, now)
                 lastStepDown = now
             }
@@ -169,31 +204,26 @@ class FpsEngine(
     }
 
     /**
-     * Auto mode: the game's own cap is the standard rate the frame rate sits on.
-     * Up is taken at once; down only without our ceilings, so they can never
-     * pull the target down with them.
+     * Auto mode: the game's own cap is the standard rate the frame rate sits on
+     * for [AUTO_CONFIRM] seconds. It only goes up: when a scene or setting runs
+     * lower, the measured base (what the game really reaches) brings the goal
+     * down by itself.
      */
-    private fun detectTarget(avg: Double) {
+    private fun detectTarget(med: Double) {
         if (mode != MODE_AUTO) return
-        val rate = RATES.firstOrNull { kotlin.math.abs(avg - it) <= it * SNAP } ?: return
-        when {
-            rate > target -> {
-                target = rate
-                retargetTicks = 0
-                Log.i(TAG, "Target for $pkg: $target FPS")
-            }
-            rate < target && level == 0 -> {
-                if (rate == retargetRate) retargetTicks++ else {
-                    retargetRate = rate
-                    retargetTicks = 1
-                }
-                if (retargetTicks * TICK_MS >= RETARGET_DOWN_MS) {
-                    target = rate
-                    retargetTicks = 0
-                    Log.i(TAG, "Target for $pkg lowered to $target FPS")
-                }
-            }
-            else -> retargetTicks = 0
+        val rate = RATES.firstOrNull { kotlin.math.abs(med - it) <= it * SNAP }
+        if (rate == null || rate <= target) {
+            raiseTicks = 0
+            return
+        }
+        if (rate == raiseRate) raiseTicks++ else {
+            raiseRate = rate
+            raiseTicks = 1
+        }
+        if (raiseTicks >= AUTO_CONFIRM) {
+            target = rate
+            raiseTicks = 0
+            Log.i(TAG, "Target for $pkg: $target FPS")
         }
     }
 
@@ -204,6 +234,7 @@ class FpsEngine(
         }
         level = newLevel
         lastChange = now
+        window.clear() // judge the new level on fresh frames only
     }
 
     private fun write(cmd: String): Boolean = try {
@@ -237,19 +268,21 @@ class FpsEngine(
         private const val MIN_CEILING_KHZ = 1_000_000 // the kernel enforces it too
         private val MAX_LEVEL = mapOf(PRIORITY_TEMPERATURE to 7, PRIORITY_BALANCE to 5, PRIORITY_SMOOTH to 3)
         private val TOLERANCE = mapOf(PRIORITY_TEMPERATURE to 0.92, PRIORITY_BALANCE to 0.95, PRIORITY_SMOOTH to 0.97)
-        private val RATES = listOf(30, 40, 45, 50, 60, 90, 120, 144)
-        private const val SNAP = 0.06
-        private const val ON_TARGET = 0.95
-        private const val STUTTER = 0.70
-        private const val STEADY_LOW = 0.85
+        private val RATES = listOf(30, 60, 90, 120, 144)
+        private const val SNAP = 0.08
+        private const val TRANSITION = 0.5   // below half the goal: loading/menu, ignore
+        private const val BASE_ALPHA = 0.1
 
-        private const val TICK_MS = 500L
-        private const val WINDOW = 6            // 3 s
-        private const val HOLD_MS = 4_000L      // steady this long before lowering
-        private const val BLAME_MS = 6_000L     // a drop this soon after lowering is ours
-        private const val COOLDOWN_MS = 15_000L
-        private const val RETARGET_DOWN_MS = 10_000L
-        private const val MIN_STAT_TICKS = 120  // 1 min
+        private const val TICK_MS = 1_000L
+        private const val WINDOW = 5            // seconds, median
+        private const val AUTO_CONFIRM = 3      // seconds on a new cap before taking it
+        private const val HOLD_MS = 8_000L      // steady this long before lowering
+        private const val BLAME_MS = 10_000L    // a drop this soon after lowering is ours
+        private const val COOLDOWN_MS = 20_000L
+        private const val STRIKES = 2
+        private const val CALIBRATION = 10      // seconds without ceilings before the first step
+        private const val MIN_STAT_TICKS = 60   // 1 min
+        private const val STATUS_EVERY = 15
 
         fun isAvailable() = File(DEVICE).exists()
 
