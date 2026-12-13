@@ -170,6 +170,13 @@ class FpsEngine(
             }
             if (baseSamples > 0) jitter += (spread - jitter) * BASE_ALPHA
             baseSamples++
+        } else if (level > 0 && baseSamples > 0 && med > base) {
+            // Reached even with our ceilings, so the game can do at least this:
+            // never keep judging it against a base measured in a slower scene.
+            // Only a pinned rate or a rise clearly above the jitter counts.
+            val spread = (window.max() - window.min()) / 2.0
+            if (spread <= PINNED) base = med
+            else if (med > base + 2 * jitter + 1) base += (med - base) * BASE_ALPHA
         }
         if (baseSamples < CALIBRATION) return
         // No cap found (yet, or an uncapped game): what it reaches is the goal.
