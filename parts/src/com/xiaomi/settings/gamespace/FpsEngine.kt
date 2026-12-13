@@ -68,6 +68,7 @@ class FpsEngine(
     private val tolerance = TOLERANCE[priority] ?: TOLERANCE.getValue(PRIORITY_BALANCE)
     private val maxLevel = MAX_LEVEL[priority] ?: MAX_LEVEL.getValue(PRIORITY_BALANCE)
     private val shortsToBackOff = if (priority == PRIORITY_SMOOTH) 1 else 2
+    private val maxSlack = MAX_SLACK[priority] ?: MAX_SLACK.getValue(PRIORITY_BALANCE)
     private val window = ArrayDeque<Int>()
     private val learnedKey = "engine_v2_max_level_$pkg"
 
@@ -157,18 +158,26 @@ class FpsEngine(
 
         detectTarget(med)
         // Base: what the game reaches without ceilings (loading dips excluded).
+        // Jitter is the spread inside the window, so a scene that runs at another
+        // rate (lobby at 120, battle at 60) moves the base, not the tolerance.
         if (level == 0 && med >= base * TRANSITION) {
-            if (baseSamples == 0) base = med else {
-                jitter += (kotlin.math.abs(med - base) - jitter) * BASE_ALPHA
-                base += (med - base) * BASE_ALPHA
+            val spread = (window.max() - window.min()) / 2.0
+            when {
+                baseSamples == 0 -> { base = med; jitter = spread }
+                // Pinned on one rate: that is what this scene runs at, take it now.
+                spread <= PINNED -> base = med
+                else -> base += (med - base) * BASE_ALPHA
             }
+            if (baseSamples > 0) jitter += (spread - jitter) * BASE_ALPHA
             baseSamples++
         }
         if (baseSamples < CALIBRATION) return
         // No cap found (yet, or an uncapped game): what it reaches is the goal.
         val goal = if (target > 0) minOf(target.toDouble(), base) else base
         if (med < goal * TRANSITION) return // loading screen, menu, cutscene
-        val shortBelow = goal - maxOf(goal * (1 - tolerance), 2 * jitter + 1)
+        // The game's own jitter widens the tolerance, but never past maxSlack.
+        val slack = (2 * jitter + 1).coerceIn(goal * (1 - tolerance), goal * maxSlack)
+        val shortBelow = goal - slack
 
         statTicks++
         goalSum += goal.toLong()
@@ -267,6 +276,9 @@ class FpsEngine(
         private val RATIOS = doubleArrayOf(1.0, 0.90, 0.82, 0.75, 0.68, 0.62, 0.56, 0.50)
         private const val MIN_CEILING_KHZ = 1_000_000 // the kernel enforces it too
         private val MAX_LEVEL = mapOf(PRIORITY_TEMPERATURE to 7, PRIORITY_BALANCE to 5, PRIORITY_SMOOTH to 3)
+        /** Largest drop below the goal ever accepted, whatever the game's jitter. */
+        private val MAX_SLACK = mapOf(PRIORITY_TEMPERATURE to 0.15, PRIORITY_BALANCE to 0.10, PRIORITY_SMOOTH to 0.06)
+        private const val PINNED = 1.0          // half-spread (fps) of a frame-limited scene
         private val TOLERANCE = mapOf(PRIORITY_TEMPERATURE to 0.92, PRIORITY_BALANCE to 0.95, PRIORITY_SMOOTH to 0.97)
         private val RATES = listOf(30, 60, 90, 120, 144)
         private const val SNAP = 0.08
