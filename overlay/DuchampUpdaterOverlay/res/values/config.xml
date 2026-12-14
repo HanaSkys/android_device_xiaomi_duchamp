@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Hanita OTA: versions and changelog published by HanaSkys -->
+    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/HanaSkys/hanita_ota/main/{device}.json</string>
+    <string name="updater_changelog_url" translatable="false">https://raw.githubusercontent.com/HanaSkys/hanita_ota/main/{device}_changelog.txt</string>
+    <string name="menu_downloads_url" translatable="false">https://sourceforge.net/projects/ota-crdroid/files/<xliff:g id="device_name">%1$s</xliff:g>/</string>
+
+    <!-- Hanita Mods sakura header -->
+    <color name="brand_primary">#D6336C</color>
+    <color name="brand_pattern">#E8678F</color>
+    <color name="on_brand_surface">#FFFFFF</color>
+    <color name="brand_sheen">#FFE3EC</color>
+</resources>

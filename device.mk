@@ -244,6 +244,7 @@ PRODUCT_PACKAGES += \
     DuchampSettingsProviderOverlayPoco \
     DuchampSettingsProviderOverlayRedmi \
     DuchampMaintainerOverlay \
+    DuchampUpdaterOverlay \
     DuchampSystemUIOverlay \
     DuchampWifiOverlay
 
