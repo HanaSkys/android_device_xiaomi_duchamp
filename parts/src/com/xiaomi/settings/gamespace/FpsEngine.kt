@@ -35,6 +35,13 @@ import java.io.IOException
  *    [COOLDOWN_MS] before lowering again. If that happens twice right after
  *    stepping down to the same level, it is too low for this game: remember it.
  *  - Median at the goal for [HOLD_MS]: lower the ceiling one step.
+ *
+ * v2 (needs hanita_pacer v2 for the touch part):
+ *  - GPU aware: when frames come up short because the GPU is the one that is
+ *    full, the CPU ceilings are not blamed. If the GPU is busy but still clocked
+ *    low, a short GPU floor helps its DVFS catch up instead.
+ *  - Touch boost: the kernel lifts the CPU ceilings for a few milliseconds each
+ *    time a finger lands on the screen, so taps get full speed.
  */
 class FpsEngine(
     private val prefs: SharedPreferences,
@@ -68,8 +75,13 @@ class FpsEngine(
     private val tolerance = TOLERANCE[priority] ?: TOLERANCE.getValue(PRIORITY_BALANCE)
     private val maxLevel = MAX_LEVEL[priority] ?: MAX_LEVEL.getValue(PRIORITY_BALANCE)
     private val shortsToBackOff = if (priority == PRIORITY_SMOOTH) 1 else 2
+    private val touchMs = TOUCH_MS[priority] ?: 0
     private val maxSlack = MAX_SLACK[priority] ?: MAX_SLACK.getValue(PRIORITY_BALANCE)
     private val window = ArrayDeque<Int>()
+    private val gpuWindow = ArrayDeque<Double>()
+    private var gpuFloor = -1
+    private var gpuFloorUntil = 0L
+    private var gpuLimitedLogged = 0L
     private val learnedKey = "engine_v2_max_level_$pkg"
 
     private var dev: FileOutputStream? = null
@@ -113,7 +125,9 @@ class FpsEngine(
         // Give the remembered limit one more chance each session, the game may have changed.
         learnedMax = (prefs.getInt(learnedKey, maxLevel) + 1).coerceIn(0, maxLevel)
         lastChange = SystemClock.elapsedRealtime()
-        Log.i(TAG, "Started for $pkg: mode=$mode target=$target maxLevel=$learnedMax")
+        val touch = pacerVersion() >= 2 && touchMs > 0 && writeOptional("touch $touchMs")
+        Log.i(TAG, "Started for $pkg: mode=$mode target=$target maxLevel=$learnedMax " +
+            "touch=${if (touch) "${touchMs}ms" else "off"}")
         handler.post(tick)
         return true
     }
@@ -143,14 +157,16 @@ class FpsEngine(
     private val tick = object : Runnable {
         override fun run() {
             if (dev == null) return
-            readFps()?.let { step(it) }
+            readKpi()?.let { (fps, gpuBusy) -> step(fps, gpuBusy, readGpuIdx()) }
             handler.postDelayed(this, TICK_MS)
         }
     }
 
-    private fun step(fps: Int) {
+    private fun step(fps: Int, gpuBusy: Double?, gpuIdx: Int?) {
         window.addLast(fps)
         while (window.size > WINDOW) window.removeFirst()
+        gpuWindow.addLast(gpuBusy ?: 0.0)
+        while (gpuWindow.size > WINDOW) gpuWindow.removeFirst()
         if (window.size < WINDOW) return
 
         val med = window.sorted()[WINDOW / 2].toDouble()
@@ -195,11 +211,29 @@ class FpsEngine(
         if (++ticks % STATUS_EVERY == 0) {
             Log.i(TAG, "fps=${med.toInt()} goal=${goal.toInt()} target=$target " +
                 "jitter=${"%.1f".format(jitter)} level=$level/${minOf(maxLevel, learnedMax)} " +
-                "big<=${big.ceilingKhz(level) / 1000}MHz")
+                "big<=${big.ceilingKhz(level) / 1000}MHz " +
+                "gpu=${(gpuWindow.sorted()[WINDOW / 2] * 100).toInt()}%@${gpuIdx ?: "?"}" +
+                (if (gpuFloor >= 0) " gpuFloor=$gpuFloor" else ""))
         }
 
         shortStreak = if (med < shortBelow) shortStreak + 1 else 0
+        val gpuBound = gpuIdx != null && gpuWindow.sorted()[WINDOW / 2] >= GPU_BUSY
+        if (gpuFloor >= 0 && now >= gpuFloorUntil && med >= shortBelow) setGpuFloor(-1)
         when {
+            shortStreak >= shortsToBackOff && gpuBound && gpuIdx!! <= GPU_TOP_IDX -> {
+                // The GPU is full at its top clock: our CPU ceilings are not the cause.
+                shortStreak = 0
+                if (now - gpuLimitedLogged > GPU_LOG_MS) {
+                    gpuLimitedLogged = now
+                    Log.i(TAG, "GPU at its limit for $pkg (fps=${med.toInt()}), CPU not blamed")
+                }
+            }
+            shortStreak >= shortsToBackOff && gpuBound && gpuFloor < 0 -> {
+                // GPU full but still clocked low: help its DVFS for a moment.
+                shortStreak = 0
+                setGpuFloor(maxOf(0, gpuIdx!! - GPU_FLOOR_STEP))
+                gpuFloorUntil = now + GPU_FLOOR_MS
+            }
             shortStreak >= shortsToBackOff && level > 0 -> {
                 shortStreak = 0
                 // Twice at the same level right after lowering: not just the game's jitter.
@@ -262,13 +296,40 @@ class FpsEngine(
         false
     }
 
-    private fun readFps(): Int? = read(GED_KPI)?.substringBefore(',')?.trim()?.toIntOrNull()
-        ?.takeIf { it in 1..240 }
+    /** A write the engine can live without (older pacer, unsupported command). */
+    private fun writeOptional(cmd: String): Boolean = try {
+        dev?.write(cmd.toByteArray())
+        true
+    } catch (e: IOException) {
+        Log.w(TAG, "'$cmd' not applied: ${e.message}")
+        false
+    }
+
+    private fun setGpuFloor(idx: Int) {
+        if (writeOptional("gpu $idx -1")) gpuFloor = idx
+    }
+
+    /** FPS and how busy the GPU is (its time per frame over the frame budget). */
+    private fun readKpi(): Pair<Int, Double?>? {
+        val f = read(GED_KPI)?.trim()?.split(',') ?: return null
+        val fps = f.getOrNull(0)?.trim()?.toIntOrNull()?.takeIf { it in 1..240 } ?: return null
+        val gpuNs = f.getOrNull(2)?.trim()?.toLongOrNull()
+        val busy = gpuNs?.let { (it * fps / 1e9).coerceIn(0.0, 2.0) }
+        return fps to busy
+    }
+
+    /** Current GPU OPP index (0 = fastest). */
+    private fun readGpuIdx(): Int? =
+        read(GPU_FREQ)?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.toIntOrNull()
+
+    private fun pacerVersion(): Int =
+        read(DEVICE)?.lineSequence()?.firstOrNull()?.substringAfter(" v", "")?.trim()?.toIntOrNull() ?: 1
 
     companion object {
         private const val TAG = "HanitaFpsEngine"
         const val DEVICE = "/dev/hanita_pacer"
         private const val GED_KPI = "/sys/kernel/ged/hal/ged_kpi"
+        private const val GPU_FREQ = "/sys/kernel/ged/hal/current_freqency"
 
         const val MODE_OFF = 0
         const val MODE_AUTO = 1
@@ -282,6 +343,13 @@ class FpsEngine(
         /** Ceiling as a share of each cluster's top frequency, per level. */
         private val RATIOS = doubleArrayOf(1.0, 0.90, 0.82, 0.75, 0.68, 0.62, 0.56, 0.50)
         private const val MIN_CEILING_KHZ = 1_000_000 // the kernel enforces it too
+        /** Touch boost length per priority (needs hanita_pacer v2). */
+        private val TOUCH_MS = mapOf(PRIORITY_TEMPERATURE to 50, PRIORITY_BALANCE to 100, PRIORITY_SMOOTH to 150)
+        private const val GPU_BUSY = 0.92       // GPU time per frame over the budget
+        private const val GPU_TOP_IDX = 4       // OPP index counted as "top clock"
+        private const val GPU_FLOOR_STEP = 8    // OPP steps up when helping its DVFS
+        private const val GPU_FLOOR_MS = 6_000L
+        private const val GPU_LOG_MS = 30_000L
         private val MAX_LEVEL = mapOf(PRIORITY_TEMPERATURE to 7, PRIORITY_BALANCE to 5, PRIORITY_SMOOTH to 3)
         /** Largest drop below the goal ever accepted, whatever the game's jitter. */
         private val MAX_SLACK = mapOf(PRIORITY_TEMPERATURE to 0.15, PRIORITY_BALANCE to 0.10, PRIORITY_SMOOTH to 0.06)
