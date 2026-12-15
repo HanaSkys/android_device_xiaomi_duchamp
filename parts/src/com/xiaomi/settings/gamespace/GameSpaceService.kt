@@ -8,7 +8,6 @@ package com.xiaomi.settings.gamespace
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.ActivityTaskManager
-import android.app.Instrumentation
 import android.app.NotificationManager
 import android.app.Service
 import android.app.TaskStackListener
@@ -32,9 +31,9 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.Display
-import android.view.KeyEvent
 import android.widget.Toast
 import com.xiaomi.settings.R
+import com.android.internal.util.ScreenshotHelper
 import com.xiaomi.settings.batteryhealth.ChargeControlService
 import com.xiaomi.settings.corecontrol.CoreControlProfilePolicy
 import com.xiaomi.settings.hub.BatteryInfo
@@ -74,6 +73,7 @@ class GameSpaceService : Service() {
     private var pausedAt = 0L
     private var pausedTotal = 0L
     private var callGuard: TelephonyCallback? = null
+    private val floating by lazy { FloatingWindow(this) }
 
     private val evaluate = Runnable { evaluateForeground() }
     private val endSession = Runnable { stopSession() }
@@ -101,6 +101,7 @@ class GameSpaceService : Service() {
     private val taskListener = object : TaskStackListener() {
         override fun onTaskStackChanged() {
             handler.post(evaluate)
+            handler.post { floating.onTaskStackChanged() }
         }
     }
 
@@ -301,6 +302,7 @@ class GameSpaceService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (sessionPkg != null) stopSession()
+        floating.detach()
         if (listenerRegistered) {
             try {
                 ActivityTaskManager.getService().unregisterTaskStackListener(taskListener)
@@ -715,15 +717,18 @@ class GameSpaceService : Service() {
         }, "HanitaClearRam").start()
     }
 
-    /** SysRq is the screenshot key: the system takes it the usual way (sound, preview, gallery). */
+    /**
+     * Asks SystemUI for a normal screenshot (sound, preview, saved to the gallery), the
+     * same request the power menu sends.
+     */
     private fun screenshot() {
-        Thread({
-            try {
-                Instrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_SYSRQ)
-            } catch (e: Exception) {
-                Log.e(TAG, "Screenshot failed", e)
+        try {
+            ScreenshotHelper(this).takeScreenshot(SCREENSHOT_OTHER, handler) { uri ->
+                Log.i(TAG, "Screenshot: ${uri ?: "not saved"}")
             }
-        }, "HanitaScreenshot").start()
+        } catch (e: Exception) {
+            Log.e(TAG, "Screenshot failed", e)
+        }
     }
 
     private fun homePackage(): String? = try {
@@ -779,6 +784,7 @@ class GameSpaceService : Service() {
                 startActivity(intent, options.toBundle())
             }
             GameSpaceSettings.rememberFloatApp(this, pkg)
+            floating.attach(pkg)
             Log.i(TAG, "Floating window: $pkg (task $taskId)")
             true
         } catch (e: Exception) {
@@ -800,6 +806,7 @@ class GameSpaceService : Service() {
         private const val PEAK_HZ = "peak_refresh_rate"
         private const val MIN_HZ = "min_refresh_rate"
         private const val MB = 1024L * 1024L
+        private const val SCREENSHOT_OTHER = 5   // WindowManager.ScreenshotSource
         private const val RAM_SETTLE_MS = 1_000L
         private const val MAX_RECENTS = 15
 

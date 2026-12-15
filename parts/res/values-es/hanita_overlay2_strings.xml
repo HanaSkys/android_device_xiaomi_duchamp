@@ -27,4 +27,7 @@
     <string name="hub_ov2_ram_nothing">No había nada que limpiar</string>
     <string name="hub_ov2_call_rejected">Llamada rechazada durante el juego</string>
     <string name="hub_ov2_float_failed">Las ventanas flotantes no están disponibles</string>
+    <string name="hub_ov2_float_full">Pantalla completa</string>
+    <string name="hub_ov2_float_close">Cerrar</string>
+    <string name="hub_ov2_float_resize">Cambiar tamaño</string>
 </resources>
