@@ -20,7 +20,10 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.window.WindowContainerTransaction
+import android.window.WindowOrganizer
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -33,7 +36,13 @@ import kotlin.math.roundToInt
  * desktop mode the system draws no title bar on freeform windows, so the app could
  * not be moved, resized or closed. This adds a sakura title bar above the window
  * (drag it to move; full screen and close buttons) and a handle on its bottom-right
- * corner to resize it. Both follow the task and go away when it closes or is hidden.
+ * corner to resize it.
+ *
+ * While dragging, only a light outline follows the finger (our own window, so it moves
+ * at the screen's rate); the app's window is moved or resized once, when the finger
+ * lifts. Moving the real task on every touch event was slow and fought with the task
+ * updates coming back. The task is kept always on top, so touching the game behind it
+ * does not hide it: it stays until it is closed.
  */
 class FloatingWindow(private val base: Context) {
 
@@ -48,8 +57,10 @@ class FloatingWindow(private val base: Context) {
     private val bounds = Rect()
     private var caption: View? = null
     private var corner: View? = null
-    private var lastResize = 0L
-    private var pendingResize = false
+    private var ghost: View? = null
+    private var dragging = false
+    /** Task updates right after we moved it still carry the old bounds: ignore them for a moment. */
+    private var settleUntil = 0L
 
     private val captionHeight get() = dp(CAPTION_DP)
 
@@ -64,6 +75,7 @@ class FloatingWindow(private val base: Context) {
                 if (info != null) {
                     taskId = info.taskId
                     bounds.set(info.bounds)
+                    keepOnTop(info)
                     show()
                 } else if (++tries < FIND_TRIES) {
                     handler.postDelayed(this, FIND_STEP_MS)
@@ -77,7 +89,7 @@ class FloatingWindow(private val base: Context) {
 
     /** Task changes: follow the window, hide the controls while it is hidden, drop them when it is gone. */
     fun onTaskStackChanged() {
-        if (taskId < 0) return
+        if (taskId < 0 || dragging) return
         val info = rootTask(taskId)
         if (info == null || info.configuration.windowConfiguration.windowingMode != WINDOWING_MODE_FREEFORM) {
             detach()
@@ -89,7 +101,7 @@ class FloatingWindow(private val base: Context) {
         if (caption == null && visible) {
             bounds.set(info.bounds)
             show()
-        } else if (visible && info.bounds != bounds && !pendingResize) {
+        } else if (visible && info.bounds != bounds && SystemClock.uptimeMillis() > settleUntil) {
             bounds.set(info.bounds)
             place()
         }
@@ -99,6 +111,8 @@ class FloatingWindow(private val base: Context) {
         handler.removeCallbacksAndMessages(null)
         remove(caption); caption = null
         remove(corner); corner = null
+        remove(ghost); ghost = null
+        dragging = false
         taskId = -1
     }
 
@@ -142,16 +156,15 @@ class FloatingWindow(private val base: Context) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; start.set(bounds)
-                    focusTask()
+                    beginDrag()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val r = Rect(start).apply { offset((e.rawX - downX).toInt(), (e.rawY - downY).toInt()) }
                     clampMove(r)
                     bounds.set(r)
                     place()
-                    resizeTask(final = false)
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resizeTask(final = true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag()
             }
             true
         }
@@ -165,7 +178,7 @@ class FloatingWindow(private val base: Context) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; start.set(bounds)
-                    focusTask()
+                    beginDrag()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val r = Rect(start).apply {
@@ -175,9 +188,8 @@ class FloatingWindow(private val base: Context) {
                     clampSize(r)
                     bounds.set(r)
                     place()
-                    resizeTask(final = false)
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resizeTask(final = true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag()
             }
             true
         }
@@ -202,6 +214,14 @@ class FloatingWindow(private val base: Context) {
 
     /** The bar sits right on top of the window, the handle on its bottom-right corner. */
     private fun place() {
+        ghost?.let { v ->
+            val lp = v.layoutParams as WindowManager.LayoutParams
+            lp.x = bounds.left
+            lp.y = bounds.top
+            lp.width = bounds.width()
+            lp.height = bounds.height()
+            update(v, lp)
+        }
         caption?.let { v ->
             val lp = v.layoutParams as WindowManager.LayoutParams
             lp.x = bounds.left
@@ -230,7 +250,7 @@ class FloatingWindow(private val base: Context) {
             r.right > s.right -> s.right - r.right
             else -> 0
         }
-        val minTop = s.top + captionHeight
+        val minTop = safeTop(base)
         val dy = when {
             r.top < minTop -> minTop - r.top
             r.bottom > s.bottom -> s.bottom - r.bottom
@@ -247,20 +267,46 @@ class FloatingWindow(private val base: Context) {
 
     // --- Task ----------------------------------------------------------------------------------
 
-    /** Resizing a task is not free: at most every RESIZE_STEP_MS while dragging, always at the end. */
-    private fun resizeTask(final: Boolean) {
-        if (taskId < 0) return
-        val now = SystemClock.uptimeMillis()
-        if (!final && now - lastResize < RESIZE_STEP_MS) {
-            pendingResize = true
-            return
+    private fun beginDrag() {
+        dragging = true
+        focusTask()
+        if (ghost == null) {
+            val v = View(context).apply { setBackgroundResource(R.drawable.bg_ov_ghost) }
+            val lp = params().apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
+            if (add(v, lp)) ghost = v
         }
-        lastResize = now
-        pendingResize = false
+        place()
+    }
+
+    /** The finger lifted: now move the real window, once. */
+    private fun endDrag() {
+        dragging = false
+        remove(ghost); ghost = null
+        if (taskId < 0) return
+        settleUntil = SystemClock.uptimeMillis() + SETTLE_MS
+        val target = Rect(bounds)
+        val info = rootTask(taskId)
         try {
-            atm.resizeTask(taskId, Rect(bounds), RESIZE_MODE_USER)
+            if (info?.token != null) {
+                WindowOrganizer().applyTransaction(WindowContainerTransaction().setBounds(info.token, target))
+            } else {
+                atm.resizeTask(taskId, target, RESIZE_MODE_USER)
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "resizeTask failed", e)
+            Log.w(TAG, "Move with a transaction failed, trying resizeTask", e)
+            try { atm.resizeTask(taskId, target, RESIZE_MODE_USER) } catch (e2: Exception) {
+                Log.e(TAG, "Cannot move task $taskId", e2)
+            }
+        }
+    }
+
+    /** Touching the game must not send the window behind it. */
+    private fun keepOnTop(info: ActivityTaskManager.RootTaskInfo) {
+        try {
+            WindowOrganizer().applyTransaction(WindowContainerTransaction().setAlwaysOnTop(info.token, true))
+            Log.i(TAG, "Task ${info.taskId} kept on top")
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot keep task ${info.taskId} on top", e)
         }
     }
 
@@ -348,6 +394,38 @@ class FloatingWindow(private val base: Context) {
         private const val MIN_H_DP = 200
         private const val FIND_STEP_MS = 150L
         private const val FIND_TRIES = 14
-        private const val RESIZE_STEP_MS = 32L
+        private const val SETTLE_MS = 600L
+        private const val MARGIN_DP = 8
+
+        /**
+         * Highest the window may go: below the status bar (shown while a freeform window
+         * is on screen) and the camera cutout, with room for our title bar.
+         */
+        fun safeTop(context: Context): Int {
+            val wm = context.getSystemService(WindowManager::class.java)
+            val d = context.resources.displayMetrics.density
+            val top = try {
+                wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
+            } catch (e: Exception) {
+                0
+            }
+            return top + ((CAPTION_DP + MARGIN_DP) * d).roundToInt()
+        }
+
+        /** Where a new floating window opens: centered in the room below safeTop(). */
+        fun launchBounds(context: Context): Rect {
+            val s = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+            val d = context.resources.displayMetrics.density
+            val landscape = s.width() > s.height()
+            val top = safeTop(context)
+            val margin = (MARGIN_DP * 2 * d).roundToInt()
+            val room = s.bottom - top - margin
+            val w = (s.width() * if (landscape) 0.42 else 0.80).toInt()
+            val h = (if (landscape) room else (s.height() * 0.45).toInt()).coerceAtMost(room)
+            val left = s.centerX() - w / 2
+            val y = if (landscape) top else maxOf(top, s.centerY() - h / 2)
+            return Rect(left, y, left + w, y + h)
+        }
     }
 }

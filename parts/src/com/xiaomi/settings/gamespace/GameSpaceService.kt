@@ -17,7 +17,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.BatteryManager
@@ -766,14 +765,9 @@ class GameSpaceService : Service() {
 
     /** Opens [pkg] in a freeform window over the game (needs freeform window support). */
     private fun launchFloating(pkg: String): Boolean {
-        val bounds = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
-        val w = (bounds.width() * if (bounds.width() > bounds.height()) 0.42 else 0.80).toInt()
-        val h = (bounds.height() * if (bounds.width() > bounds.height()) 0.80 else 0.45).toInt()
-        val left = bounds.centerX() - w / 2
-        val top = bounds.centerY() - h / 2
         val options = ActivityOptions.makeBasic()
         options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM)
-        options.setLaunchBounds(Rect(left, top, left + w, top + h))
+        options.setLaunchBounds(FloatingWindow.launchBounds(this))
         val taskId = floatingCandidates().firstOrNull { it.first == pkg }?.second ?: -1
         return try {
             if (taskId >= 0) {
