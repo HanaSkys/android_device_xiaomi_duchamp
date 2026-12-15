@@ -50,6 +50,10 @@ class GameSpaceService : Service() {
     private var wattsSum = 0.0
     private var wattsCount = 0
     private var engine: FpsEngine? = null
+    private var sessionWallStart = 0L
+    /** One reading per second, for the stability figure (up to MAX_FPS_SAMPLES). */
+    private val fpsSamples = IntArray(MAX_FPS_SAMPLES)
+    private var fpsSampleCount = 0
 
     private val evaluate = Runnable { evaluateForeground() }
     private val endSession = Runnable { stopSession() }
@@ -58,7 +62,11 @@ class GameSpaceService : Service() {
         override fun run() {
             if (sessionPkg == null) return
             val m = GameMetrics.read(this@GameSpaceService)
-            m.fps?.let { fpsSum += it; fpsCount++ }
+            m.fps?.let {
+                fpsSum += it
+                fpsCount++
+                if (fpsSampleCount < MAX_FPS_SAMPLES) fpsSamples[fpsSampleCount++] = it
+            }
             // Only on battery: while charging the current says nothing about the game.
             if (m.watts != null && !isPlugged()) { wattsSum += m.watts; wattsCount++ }
             val tenths = m.tempC?.let { (it * 10).toInt() }
@@ -372,6 +380,8 @@ class GameSpaceService : Service() {
     private fun resetStats() {
         val b = BatteryInfo.Snapshot(batteryIntent())
         sessionStart = SystemClock.elapsedRealtime()
+        sessionWallStart = System.currentTimeMillis()
+        fpsSampleCount = 0
         startLevel = b.level
         maxTempTenths = Int.MIN_VALUE
         fpsSum = 0L
@@ -385,6 +395,22 @@ class GameSpaceService : Service() {
         val duration = SystemClock.elapsedRealtime() - sessionStart
         if (duration < MIN_SESSION_MS) return
         val b = BatteryInfo.Snapshot(batteryIntent())
+        val e = engine?.summary()
+        val session = SessionHistory.Session(
+            pkg = pkg,
+            start = sessionWallStart,
+            durationMs = duration,
+            avgFps = if (fpsCount > 0) (fpsSum / fpsCount).toInt() else -1,
+            stablePercent = e?.stablePercent ?: SessionHistory.stablePercent(fpsSamples, fpsSampleCount),
+            maxTempTenths = maxTempTenths,
+            avgMilliwatts = if (wattsCount > 0) (wattsSum / wattsCount * 1000).toInt() else -1,
+            batteryDelta = b.level - startLevel,
+            engineTarget = e?.target ?: -1,
+            engineCpuMhz = e?.bigCeilingMhz ?: -1,
+        )
+        // Off the main thread: the history file grows to a few dozen KB.
+        val app = applicationContext
+        Thread({ SessionHistory.add(app, session) }, "HanitaSessionSave").start()
         prefs.edit()
             .putString(GameSpaceSettings.KEY_LAST_PKG, pkg)
             .putLong(GameSpaceSettings.KEY_LAST_END, System.currentTimeMillis())
@@ -395,7 +421,6 @@ class GameSpaceService : Service() {
             .putInt(GameSpaceSettings.KEY_LAST_WATTS,
                 if (wattsCount > 0) (wattsSum / wattsCount * 1000).toInt() else -1)
             .also { editor ->
-                val e = engine?.summary()
                 editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_TARGET, e?.target ?: -1)
                 editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_STABLE, e?.stablePercent ?: -1)
                 editor.putInt(GameSpaceSettings.KEY_LAST_ENGINE_CPU, e?.bigCeilingMhz ?: -1)
@@ -410,6 +435,7 @@ class GameSpaceService : Service() {
         private const val THERMAL_REAPPLY_DELAY_MS = 1_500L
         private const val MIN_SESSION_MS = 60_000L
         private const val POLL_MS = 1_000L
+        private const val MAX_FPS_SAMPLES = 4 * 60 * 60
 
         fun start(context: Context) {
             context.startService(Intent(context, GameSpaceService::class.java))

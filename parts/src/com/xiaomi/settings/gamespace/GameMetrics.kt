@@ -8,7 +8,9 @@ package com.xiaomi.settings.gamespace
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.TrafficStats
 import android.os.BatteryManager
+import android.os.SystemClock
 import java.io.File
 import kotlin.math.abs
 
@@ -22,6 +24,10 @@ data class GameMetrics(
     val gpuMhz: Int?,
     val tempC: Float?,
     val watts: Float?,
+    /** Battery level, %. */
+    val batteryPct: Int? = null,
+    /** Download + upload of the whole device, bytes per second. */
+    val netBytesPerSec: Long? = null,
 ) {
     companion object {
         /** First field of the GED KPI line is the frame rate GED is tracking. */
@@ -40,13 +46,35 @@ data class GameMetrics(
             val cpuKhz = CPU_FREQS.mapNotNull { readText(it)?.trim()?.toLongOrNull() }.maxOrNull()
             val gpuKhz = readText(GPU_FREQ)?.trim()?.split(Regex("\\s+"))?.getOrNull(1)?.toIntOrNull()
             val temp = readText(BOARD_TEMP)?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+            val bm = context.getSystemService(BatteryManager::class.java)
             return GameMetrics(
                 fps = fps,
                 cpuGhz = cpuKhz?.let { it / 1_000_000f },
                 gpuMhz = gpuKhz?.let { it / 1000 },
                 tempC = temp?.let { it / 1000f },
                 watts = readWatts(context),
+                batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    ?.takeIf { it in 0..100 },
+                netBytesPerSec = netSpeed(),
             )
+        }
+
+        private var lastNetBytes = -1L
+        private var lastNetTime = 0L
+
+        /** Speed since the previous reading (the service reads once a second). */
+        private fun netSpeed(): Long? {
+            val rx = TrafficStats.getTotalRxBytes()
+            val tx = TrafficStats.getTotalTxBytes()
+            if (rx == TrafficStats.UNSUPPORTED.toLong() || tx == TrafficStats.UNSUPPORTED.toLong()) return null
+            val now = SystemClock.elapsedRealtime()
+            val total = rx + tx
+            val prevBytes = lastNetBytes
+            val prevTime = lastNetTime
+            lastNetBytes = total
+            lastNetTime = now
+            if (prevBytes < 0 || now <= prevTime || total < prevBytes) return null
+            return (total - prevBytes) * 1000 / (now - prevTime)
         }
 
         private fun readWatts(context: Context): Float? {
