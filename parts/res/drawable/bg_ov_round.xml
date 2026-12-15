@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <shape android:shape="oval"><solid android:color="@color/hub_ov_accent" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval"><solid android:color="@color/hub_ov_tile" /></shape>
+    </item>
+</selector>

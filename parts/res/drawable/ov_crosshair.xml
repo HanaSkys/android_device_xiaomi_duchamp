@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp"
+    android:viewportWidth="40" android:viewportHeight="40">
+    <!-- dark outline first so it reads on bright scenes too -->
+    <path android:strokeColor="#99000000" android:strokeWidth="3.5"
+        android:pathData="M20,4V13M20,27V36M4,20H13M27,20H36" />
+    <path android:strokeColor="@color/hub_ov_accent" android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M20,4V13M20,27V36M4,20H13M27,20H36" />
+    <path android:fillColor="#99000000"
+        android:pathData="M20,17.5a2.5,2.5 0,1 1,0 5a2.5,2.5 0,1 1,0 -5z" />
+    <path android:fillColor="@color/hub_ov_accent"
+        android:pathData="M20,18.4a1.6,1.6 0,1 1,0 3.2a1.6,1.6 0,1 1,0 -3.2z" />
+</vector>

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Game Space 2.0, left wing: status, frame rate, load rings and profile -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ov_wing_left"
+    android:layout_width="300dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_ov_wing"
+    android:clickable="true"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextClock
+            android:id="@+id/ov_clock"
+            style="@style/HubOv2Number"
+            android:format12Hour="h:mm"
+            android:format24Hour="HH:mm"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/ov_net"
+            style="@style/HubOv2Label"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/ov_battery"
+            style="@style/HubOv2Label"
+            android:layout_marginStart="10dp"
+            android:textColor="@color/hub_ov_text" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/HubOv2Title"
+            android:text="@string/hub_ov2_title" />
+
+        <TextView
+            android:id="@+id/ov_game"
+            style="@style/HubOv2Label"
+            android:layout_width="0dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="end"
+            android:textAllCaps="false" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="bottom"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/ov_fps"
+            style="@style/HubOv2Number"
+            android:minWidth="56dp"
+            android:text="—"
+            android:textColor="@color/hub_ov_accent"
+            android:textSize="34sp" />
+
+        <TextView
+            style="@style/HubOv2Label"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp"
+            android:text="FPS" />
+
+        <com.xiaomi.settings.gamespace.FpsGraphView
+            android:id="@+id/ov_graph"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <com.xiaomi.settings.gamespace.RingView
+                android:id="@+id/ov_ring_cpu"
+                android:layout_width="74dp"
+                android:layout_height="74dp" />
+
+            <TextView style="@style/HubOv2Label" android:text="@string/hub_ov2_cpu" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <com.xiaomi.settings.gamespace.RingView
+                android:id="@+id/ov_ring_gpu"
+                android:layout_width="74dp"
+                android:layout_height="74dp" />
+
+            <TextView style="@style/HubOv2Label" android:text="@string/hub_ov2_gpu" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="4dp">
+
+            <TextView android:id="@+id/ov_temp" style="@style/HubOv2Number" android:text="—" />
+            <TextView style="@style/HubOv2Label" android:text="@string/hub_ov2_temp" />
+
+            <TextView
+                android:id="@+id/ov_watts"
+                style="@style/HubOv2Number"
+                android:layout_marginTop="10dp"
+                android:text="—" />
+            <TextView style="@style/HubOv2Label" android:text="@string/hub_ov2_power" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        style="@style/HubOv2Label"
+        android:layout_marginTop="10dp"
+        android:text="@string/hub_ov2_profile" />
+
+    <LinearLayout style="@style/HubOv2Group" android:layout_marginTop="4dp">
+        <TextView android:id="@+id/ov_p_eco" style="@style/HubOv2Segment" android:text="@string/hub_ov2_p_eco" />
+        <TextView android:id="@+id/ov_p_balance" style="@style/HubOv2Segment" android:text="@string/hub_ov2_p_balance" />
+        <TextView android:id="@+id/ov_p_extreme" style="@style/HubOv2Segment" android:text="@string/hub_ov2_p_extreme" />
+    </LinearLayout>
+</LinearLayout>

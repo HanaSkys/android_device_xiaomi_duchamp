@@ -5,7 +5,11 @@
 
 package com.xiaomi.settings.gamespace
 
+import android.app.ActivityManager
+import android.app.ActivityOptions
 import android.app.ActivityTaskManager
+import android.app.Instrumentation
+import android.app.NotificationManager
 import android.app.Service
 import android.app.TaskStackListener
 import android.content.BroadcastReceiver
@@ -13,13 +17,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.telecom.TelecomManager
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
 import android.util.Log
+import android.view.Display
+import android.view.KeyEvent
+import android.widget.Toast
+import com.xiaomi.settings.R
 import com.xiaomi.settings.batteryhealth.ChargeControlService
 import com.xiaomi.settings.corecontrol.CoreControlProfilePolicy
 import com.xiaomi.settings.hub.BatteryInfo
@@ -54,9 +69,15 @@ class GameSpaceService : Service() {
     /** One reading per second, for the stability figure (up to MAX_FPS_SAMPLES). */
     private val fpsSamples = IntArray(MAX_FPS_SAMPLES)
     private var fpsSampleCount = 0
+    /** The game left the screen a moment ago; the session waits MERGE_MS for it to come back. */
+    private var paused = false
+    private var pausedAt = 0L
+    private var pausedTotal = 0L
+    private var callGuard: TelephonyCallback? = null
 
     private val evaluate = Runnable { evaluateForeground() }
     private val endSession = Runnable { stopSession() }
+    private val pauseLater = Runnable { pauseSession() }
     private val reapplyThermal = Runnable { applyThermalIfNeeded() }
     private val poll = object : Runnable {
         override fun run() {
@@ -99,17 +120,19 @@ class GameSpaceService : Service() {
             GameSpaceSettings.KEY_PANEL, GameSpaceSettings.KEY_MINI,
             GameSpaceSettings.KEY_OPACITY, GameSpaceSettings.KEY_MINI_POS,
             GameSpaceSettings.KEY_MINI_SIZE -> handler.post {
-                if (sessionPkg != null) {
+                if (sessionPkg != null && !paused) {
                     overlay.applyStyle()
                     overlay.refreshTiles()
                 }
             }
             GameSpaceSettings.KEY_ENGINE_MODE, GameSpaceSettings.KEY_ENGINE_PRIORITY ->
                 handler.post { restartEngine() }
+            GameSpaceSettings.KEY_THERMAL -> handler.post { applyThermalSetting() }
+            GameSpaceSettings.KEY_REJECT_CALLS -> handler.post { updateCallGuard() }
         }
     }
 
-    /** What the panel's quick toggles change, live, for this session only. */
+    /** What the panel changes, live. Anything not ours to keep is put back when the session ends. */
     val overlayActions = object : GameOverlay.Actions {
         override fun isBypassOn() =
             Settings.Secure.getInt(contentResolver, ChargeControlService.KEY_BYPASS_GAME, 0) == 1
@@ -121,10 +144,7 @@ class GameSpaceService : Service() {
         override fun setTouch(on: Boolean) {
             HighTouchPolling.setEnabled(this@GameSpaceService, on)
         }
-        override fun isSilenceOn() = Settings.Global.getInt(contentResolver, HEADS_UP, 1) == 0
-        override fun setSilence(on: Boolean) {
-            Settings.Global.putInt(contentResolver, HEADS_UP, if (on) 0 else 1)
-        }
+
         override fun isBrightnessLocked() = brightnessMode() ==
             Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
         override fun setBrightnessLocked(on: Boolean) {
@@ -132,13 +152,124 @@ class GameSpaceService : Service() {
                 if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                 else Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
         }
-        override fun isPerformanceOn() = readThermal() == GameSpaceSettings.THERMAL_PERFORMANCE
-        override fun setPerformance(on: Boolean) {
-            val target = if (on) GameSpaceSettings.THERMAL_PERFORMANCE
-                else prefs.getInt(GameSpaceSettings.KEY_ORIG_THERMAL, -1)
-            if (target > 0) writeThermal(target)
+        override fun brightness() =
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        override fun setBrightness(value: Int) {
+            if (!isBrightnessLocked()) setBrightnessLocked(true)
+            Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, value.coerceIn(1, 255))
+        }
+
+        private val audio get() = getSystemService(AudioManager::class.java)
+        override fun volume() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        override fun volumeMax() = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        override fun setVolume(value: Int) {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+        }
+
+        override fun profile() = GameSpaceSettings.profile(this@GameSpaceService)
+        override fun setProfile(profile: Int) {
+            // The preference listener applies the thermal profile and restarts the engine.
+            GameSpaceSettings.setProfile(this@GameSpaceService, profile)
+        }
+
+        override fun notificationMode(): Int = when {
+            notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL ->
+                GameOverlay.NOTIF_DND
+            Settings.Global.getInt(contentResolver, HEADS_UP, 1) == 0 -> GameOverlay.NOTIF_QUIET
+            else -> GameOverlay.NOTIF_NORMAL
+        }
+        override fun setNotificationMode(mode: Int) {
+            Settings.Global.putInt(contentResolver, HEADS_UP, if (mode == GameOverlay.NOTIF_NORMAL) 1 else 0)
+            setInterruptionFilter(if (mode == GameOverlay.NOTIF_DND)
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                else NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
+
+        override fun refreshRate(): Int? {
+            val forced = Settings.System.getString(contentResolver, MIN_HZ)?.toFloatOrNull()
+            if (forced != null && forced > 0f) return forced.roundToIntSafe()
+            return display()?.refreshRate?.roundToIntSafe()
+        }
+        override fun isTopRefreshRate(): Boolean {
+            val rates = refreshRates()
+            return rates.isNotEmpty() && refreshRate() == rates.last()
+        }
+        override fun nextRefreshRate() {
+            val rates = refreshRates()
+            if (rates.isEmpty()) return
+            if (!prefs.contains(GameSpaceSettings.KEY_ORIG_PEAK_HZ)) {
+                prefs.edit()
+                    .putString(GameSpaceSettings.KEY_ORIG_PEAK_HZ, Settings.System.getString(contentResolver, PEAK_HZ) ?: "")
+                    .putString(GameSpaceSettings.KEY_ORIG_MIN_HZ, Settings.System.getString(contentResolver, MIN_HZ) ?: "")
+                    .commit()
+            }
+            val now = refreshRate()
+            val next = rates.firstOrNull { now == null || it > now } ?: rates.first()
+            // Same value for both ends holds the screen at that rate.
+            Settings.System.putFloat(contentResolver, PEAK_HZ, next.toFloat())
+            Settings.System.putFloat(contentResolver, MIN_HZ, next.toFloat())
+            Log.i(TAG, "Refresh rate held at $next Hz")
+        }
+
+        override fun isRotationLocked() =
+            Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0
+        override fun setRotationLocked(on: Boolean) {
+            val cr = contentResolver
+            if (!prefs.contains(GameSpaceSettings.KEY_ORIG_AUTO_ROTATE)) {
+                prefs.edit()
+                    .putInt(GameSpaceSettings.KEY_ORIG_AUTO_ROTATE,
+                        Settings.System.getInt(cr, Settings.System.ACCELEROMETER_ROTATION, 1))
+                    .putInt(GameSpaceSettings.KEY_ORIG_USER_ROTATION,
+                        Settings.System.getInt(cr, Settings.System.USER_ROTATION, 0))
+                    .commit()
+            }
+            if (on) {
+                // Lock to the side the game is on right now.
+                Settings.System.putInt(cr, Settings.System.USER_ROTATION, display()?.rotation ?: 0)
+            }
+            Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, if (on) 0 else 1)
+        }
+
+        override fun isRejectingCalls() = GameSpaceSettings.option(this@GameSpaceService,
+            GameSpaceSettings.KEY_REJECT_CALLS)
+        override fun setRejectingCalls(on: Boolean) {
+            // The preference listener starts or stops the call guard.
+            prefs.edit().putBoolean(GameSpaceSettings.KEY_REJECT_CALLS, on).apply()
+        }
+
+        override fun clearRam(done: (Int) -> Unit) = clearMemory(done)
+        override fun takeScreenshot() = screenshot()
+        override fun floatingApps() = floatingCandidates().map { it.first }
+        override fun openFloating(pkg: String) = launchFloating(pkg)
+    }
+
+    private val notifications get() = getSystemService(NotificationManager::class.java)
+
+    private fun setInterruptionFilter(filter: Int) {
+        if (notifications.currentInterruptionFilter == filter) return
+        try {
+            notifications.setInterruptionFilter(filter)
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot change Do not disturb", e)
         }
     }
+
+    private fun display(): Display? =
+        getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+    /** Rates the panel offers at the current resolution, lowest first. */
+    private fun refreshRates(): List<Int> {
+        val d = display() ?: return emptyList()
+        val mode = d.mode
+        return d.supportedModes
+            .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
+            .map { it.refreshRate.roundToIntSafe() }
+            .filter { it >= 60 }
+            .distinct()
+            .sorted()
+    }
+
+    private fun Float.roundToIntSafe() = Math.round(this)
 
     override fun onCreate() {
         super.onCreate()
@@ -184,10 +315,6 @@ class GameSpaceService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    fun onOverlayVisibilityChanged() {
-        // Polling runs for the whole session (stats); nothing to change here for now.
-    }
-
     private fun foregroundPackage(): String? = try {
         ActivityTaskManager.getService().getFocusedRootTaskInfo()?.topActivity?.packageName
     } catch (e: Exception) {
@@ -201,17 +328,63 @@ class GameSpaceService : Service() {
         val isGame = fg != null && fg in GameSpaceSettings.games(this)
 
         if (isGame) {
-            handler.removeCallbacks(endSession)
+            handler.removeCallbacks(pauseLater)
             when (sessionPkg) {
                 null -> startSession(fg!!)
-                fg -> Unit
+                fg -> if (paused) resumeSession()
                 else -> switchGame(fg!!)
             }
         } else if (sessionPkg != null) {
-            // Short grace period: our own panel, login dialogs or ads should not end the session.
-            handler.removeCallbacks(endSession)
-            handler.postDelayed(endSession, if (enabled) EXIT_DELAY_MS else 0L)
+            if (!enabled) {
+                handler.removeCallbacks(pauseLater)
+                handler.removeCallbacks(endSession)
+                stopSession()
+            } else if (!paused && !isFloatingOnTop()) {
+                // Short grace period: login dialogs or ads should not even pause the session.
+                handler.removeCallbacks(pauseLater)
+                handler.postDelayed(pauseLater, EXIT_DELAY_MS)
+            }
         }
+    }
+
+    /** An app opened in a floating window from the panel: the game is still on screen behind it. */
+    private fun isFloatingOnTop(): Boolean = try {
+        ActivityTaskManager.getService().getFocusedRootTaskInfo()
+            ?.configuration?.windowConfiguration?.windowingMode == WINDOWING_MODE_FREEFORM
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * The game left the screen (home, another app): drop the overlay and the engine
+     * ceilings, but keep the session for MERGE_MS so a quick look at a message does not
+     * split one match into two sessions or make the engine learn again.
+     */
+    private fun pauseSession() {
+        if (sessionPkg == null || paused) return
+        Log.i(TAG, "Game paused: $sessionPkg")
+        paused = true
+        pausedAt = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(poll)
+        overlay.onSessionEnd()
+        engine?.pause()
+        updateCallGuard()
+        handler.removeCallbacks(endSession)
+        handler.postDelayed(endSession, MERGE_MS)
+    }
+
+    private fun resumeSession() {
+        if (!paused) return
+        Log.i(TAG, "Game resumed: $sessionPkg")
+        handler.removeCallbacks(endSession)
+        paused = false
+        pausedTotal += SystemClock.elapsedRealtime() - pausedAt
+        if (engine?.resume() == false) engine = null
+        applyThermalIfNeeded()
+        updateCallGuard()
+        overlay.onSessionStart(labelOf(sessionPkg!!))
+        handler.removeCallbacks(poll)
+        handler.post(poll)
     }
 
     private fun startSession(pkg: String) {
@@ -221,6 +394,7 @@ class GameSpaceService : Service() {
         applyTweaks()
         resetStats()
         startEngine(pkg)
+        updateCallGuard()
         overlay.onSessionStart(labelOf(pkg))
         handler.removeCallbacks(poll)
         handler.post(poll)
@@ -228,12 +402,20 @@ class GameSpaceService : Service() {
 
     private fun switchGame(pkg: String) {
         Log.i(TAG, "Game switched: $sessionPkg -> $pkg")
+        handler.removeCallbacks(endSession)
         saveStats()
         stopEngine()
         sessionPkg = pkg
         prefs.edit().putString(GameSpaceSettings.KEY_SESSION_PKG, pkg).commit()
         resetStats()
         startEngine(pkg)
+        if (paused) {
+            paused = false
+            applyThermalIfNeeded()
+            handler.removeCallbacks(poll)
+            handler.post(poll)
+        }
+        updateCallGuard()
         overlay.onSessionStart(labelOf(pkg))
     }
 
@@ -241,11 +423,15 @@ class GameSpaceService : Service() {
         if (sessionPkg == null) return
         Log.i(TAG, "Game closed: $sessionPkg")
         handler.removeCallbacks(poll)
+        handler.removeCallbacks(endSession)
+        handler.removeCallbacks(pauseLater)
         overlay.onSessionEnd()
         saveStats()
         stopEngine()
-        restoreOriginals()
         sessionPkg = null
+        paused = false
+        updateCallGuard()
+        restoreOriginals()
     }
 
     private fun labelOf(pkg: String): CharSequence = try {
@@ -266,6 +452,7 @@ class GameSpaceService : Service() {
             .putInt(GameSpaceSettings.KEY_ORIG_HEADS_UP,
                 Settings.Global.getInt(contentResolver, HEADS_UP, 1))
             .putInt(GameSpaceSettings.KEY_ORIG_BRIGHTNESS, brightnessMode())
+            .putInt(GameSpaceSettings.KEY_ORIG_ZEN, notifications.currentInterruptionFilter)
         if (HighTouchPolling.isSupported()) {
             e.putBoolean(GameSpaceSettings.KEY_ORIG_TOUCH, HighTouchPolling.isEnabled(this))
         }
@@ -278,7 +465,8 @@ class GameSpaceService : Service() {
         if (GameSpaceSettings.option(this, GameSpaceSettings.KEY_AUTO_BYPASS)) a.setBypass(true)
         if (GameSpaceSettings.option(this, GameSpaceSettings.KEY_AUTO_TOUCH) &&
             a.isTouchSupported() && !a.isTouchOn()) a.setTouch(true)
-        if (GameSpaceSettings.option(this, GameSpaceSettings.KEY_NO_HEADS_UP)) a.setSilence(true)
+        if (GameSpaceSettings.option(this, GameSpaceSettings.KEY_NO_HEADS_UP) &&
+            a.notificationMode() == GameOverlay.NOTIF_NORMAL) a.setNotificationMode(GameOverlay.NOTIF_QUIET)
         if (GameSpaceSettings.option(this, GameSpaceSettings.KEY_LOCK_BRIGHTNESS) &&
             !a.isBrightnessLocked()) a.setBrightnessLocked(true)
         applyThermalIfNeeded()
@@ -289,6 +477,17 @@ class GameSpaceService : Service() {
         val thermal = GameSpaceSettings.thermal(this)
         if (thermal != GameSpaceSettings.THERMAL_KEEP && readThermal() != thermal) {
             writeThermal(thermal)
+        }
+    }
+
+    /** Profile changed (panel or settings) in the middle of a session. */
+    private fun applyThermalSetting() {
+        if (sessionPkg == null) return
+        if (GameSpaceSettings.thermal(this) == GameSpaceSettings.THERMAL_KEEP) {
+            val orig = prefs.getInt(GameSpaceSettings.KEY_ORIG_THERMAL, -1)
+            if (orig > 0 && readThermal() != orig) writeThermal(orig)
+        } else {
+            applyThermalIfNeeded()
         }
     }
 
@@ -325,6 +524,26 @@ class GameSpaceService : Service() {
         val thermal = prefs.getInt(GameSpaceSettings.KEY_ORIG_THERMAL,
             prefs.getInt("session_prev_thermal", -1))
         if (thermal > 0 && readThermal() != thermal) writeThermal(thermal)
+
+        val zen = prefs.getInt(GameSpaceSettings.KEY_ORIG_ZEN, -1)
+        if (zen in NotificationManager.INTERRUPTION_FILTER_ALL..NotificationManager.INTERRUPTION_FILTER_ALARMS) {
+            setInterruptionFilter(zen)
+        }
+
+        // Only there if the panel changed them.
+        if (prefs.contains(GameSpaceSettings.KEY_ORIG_AUTO_ROTATE)) {
+            Settings.System.putInt(cr, Settings.System.USER_ROTATION,
+                prefs.getInt(GameSpaceSettings.KEY_ORIG_USER_ROTATION, 0))
+            Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION,
+                prefs.getInt(GameSpaceSettings.KEY_ORIG_AUTO_ROTATE, 1))
+        }
+        if (prefs.contains(GameSpaceSettings.KEY_ORIG_PEAK_HZ)) {
+            // "" = the setting did not exist; null makes readers use their default again.
+            Settings.System.putString(cr, PEAK_HZ,
+                prefs.getString(GameSpaceSettings.KEY_ORIG_PEAK_HZ, "")?.ifEmpty { null })
+            Settings.System.putString(cr, MIN_HZ,
+                prefs.getString(GameSpaceSettings.KEY_ORIG_MIN_HZ, "")?.ifEmpty { null })
+        }
 
         val editor = prefs.edit()
         GameSpaceSettings.SESSION_KEYS.forEach { editor.remove(it) }
@@ -368,6 +587,7 @@ class GameSpaceService : Service() {
         val pkg = sessionPkg ?: return
         stopEngine()
         startEngine(pkg)
+        if (paused) engine?.pause()
     }
 
     // --- Session summary -----------------------------------------------------------------------
@@ -382,6 +602,7 @@ class GameSpaceService : Service() {
         sessionStart = SystemClock.elapsedRealtime()
         sessionWallStart = System.currentTimeMillis()
         fpsSampleCount = 0
+        pausedTotal = 0L
         startLevel = b.level
         maxTempTenths = Int.MIN_VALUE
         fpsSum = 0L
@@ -392,7 +613,9 @@ class GameSpaceService : Service() {
 
     private fun saveStats() {
         val pkg = sessionPkg ?: return
-        val duration = SystemClock.elapsedRealtime() - sessionStart
+        // Time actually spent in the game: pauses (home, other apps) do not count.
+        val now = SystemClock.elapsedRealtime()
+        val duration = now - sessionStart - pausedTotal - (if (paused) now - pausedAt else 0L)
         if (duration < MIN_SESSION_MS) return
         val b = BatteryInfo.Snapshot(batteryIntent())
         val e = engine?.summary()
@@ -428,6 +651,142 @@ class GameSpaceService : Service() {
             .apply()
     }
 
+    // --- Panel tools ---------------------------------------------------------------------------
+
+    /** Rejects incoming calls while a game is on screen, if the user turned it on. */
+    private fun updateCallGuard() {
+        val want = sessionPkg != null && !paused &&
+            GameSpaceSettings.option(this, GameSpaceSettings.KEY_REJECT_CALLS)
+        val tm = getSystemService(TelephonyManager::class.java) ?: return
+        if (want && callGuard == null) {
+            val guard = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+                override fun onCallStateChanged(state: Int) {
+                    if (state != TelephonyManager.CALL_STATE_RINGING) return
+                    try {
+                        @Suppress("DEPRECATION")
+                        val ended = getSystemService(TelecomManager::class.java)?.endCall() == true
+                        Log.i(TAG, "Incoming call during the game, rejected=$ended")
+                        if (ended) {
+                            Toast.makeText(this@GameSpaceService, R.string.hub_ov2_call_rejected,
+                                Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Cannot reject the call", e)
+                    }
+                }
+            }
+            try {
+                tm.registerTelephonyCallback(mainExecutor, guard)
+                callGuard = guard
+            } catch (e: Exception) {
+                Log.e(TAG, "Cannot watch calls", e)
+            }
+        } else if (!want && callGuard != null) {
+            try { tm.unregisterTelephonyCallback(callGuard!!) } catch (e: Exception) { }
+            callGuard = null
+        }
+    }
+
+    /**
+     * Stops background apps (the same thing the system does when memory runs low, so
+     * nothing in use is touched) and reports how much memory came back.
+     */
+    private fun clearMemory(done: (Int) -> Unit) {
+        val keep = setOfNotNull(sessionPkg, packageName, homePackage(), "com.android.systemui")
+        Thread({
+            val am = getSystemService(ActivityManager::class.java)
+            val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+            val killed = mutableSetOf<String>()
+            try {
+                am.runningAppProcesses?.forEach { proc ->
+                    if (proc.importance < ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE) return@forEach
+                    proc.pkgList?.forEach { pkg ->
+                        if (pkg !in keep && killed.add(pkg)) am.killBackgroundProcesses(pkg)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Clear RAM failed", e)
+            }
+            Thread.sleep(RAM_SETTLE_MS)
+            val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+            val freed = ((after - before) / MB).toInt().coerceAtLeast(0)
+            Log.i(TAG, "Clear RAM: ${killed.size} packages, $freed MB")
+            handler.post { done(freed) }
+        }, "HanitaClearRam").start()
+    }
+
+    /** SysRq is the screenshot key: the system takes it the usual way (sound, preview, gallery). */
+    private fun screenshot() {
+        Thread({
+            try {
+                Instrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_SYSRQ)
+            } catch (e: Exception) {
+                Log.e(TAG, "Screenshot failed", e)
+            }
+        }, "HanitaScreenshot").start()
+    }
+
+    private fun homePackage(): String? = try {
+        packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Apps for the floating row: the ones opened from it before, then recent apps.
+     * Each comes with its recent task id when it has one (-1 otherwise).
+     */
+    private fun floatingCandidates(): List<Pair<String, Int>> {
+        val skip = setOfNotNull(sessionPkg, packageName, homePackage(), "com.android.systemui")
+        val recents = mutableListOf<Pair<String, Int>>()
+        try {
+            @Suppress("DEPRECATION")
+            getSystemService(ActivityManager::class.java)
+                .getRecentTasks(MAX_RECENTS, ActivityManager.RECENT_IGNORE_UNAVAILABLE)
+                .forEach { t ->
+                    val pkg = t.baseIntent?.component?.packageName ?: t.baseActivity?.packageName
+                    if (pkg != null) recents += pkg to t.taskId
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot read recent apps", e)
+        }
+        val taskOf = recents.groupBy({ it.first }, { it.second }).mapValues { it.value.first() }
+        val order = GameSpaceSettings.floatApps(this) + recents.map { it.first }
+        return order.distinct()
+            .filter { it !in skip && packageManager.getLaunchIntentForPackage(it) != null }
+            .take(GameSpaceSettings.MAX_FLOAT_APPS)
+            .map { it to (taskOf[it] ?: -1) }
+    }
+
+    /** Opens [pkg] in a freeform window over the game (needs freeform window support). */
+    private fun launchFloating(pkg: String): Boolean {
+        val bounds = getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
+        val w = (bounds.width() * if (bounds.width() > bounds.height()) 0.42 else 0.80).toInt()
+        val h = (bounds.height() * if (bounds.width() > bounds.height()) 0.80 else 0.45).toInt()
+        val left = bounds.centerX() - w / 2
+        val top = bounds.centerY() - h / 2
+        val options = ActivityOptions.makeBasic()
+        options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM)
+        options.setLaunchBounds(Rect(left, top, left + w, top + h))
+        val taskId = floatingCandidates().firstOrNull { it.first == pkg }?.second ?: -1
+        return try {
+            if (taskId >= 0) {
+                ActivityTaskManager.getService().startActivityFromRecents(taskId, options.toBundle())
+            } else {
+                val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent, options.toBundle())
+            }
+            GameSpaceSettings.rememberFloatApp(this, pkg)
+            Log.i(TAG, "Floating window: $pkg (task $taskId)")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot open $pkg in a floating window", e)
+            false
+        }
+    }
+
     companion object {
         private const val TAG = "HanitaGameSpace"
         private const val HEADS_UP = "heads_up_notifications_enabled"
@@ -436,6 +795,13 @@ class GameSpaceService : Service() {
         private const val MIN_SESSION_MS = 60_000L
         private const val POLL_MS = 1_000L
         private const val MAX_FPS_SAMPLES = 4 * 60 * 60
+        private const val MERGE_MS = 60_000L
+        private const val WINDOWING_MODE_FREEFORM = 5   // WindowConfiguration.WINDOWING_MODE_FREEFORM
+        private const val PEAK_HZ = "peak_refresh_rate"
+        private const val MIN_HZ = "min_refresh_rate"
+        private const val MB = 1024L * 1024L
+        private const val RAM_SETTLE_MS = 1_000L
+        private const val MAX_RECENTS = 15
 
         fun start(context: Context) {
             context.startService(Intent(context, GameSpaceService::class.java))

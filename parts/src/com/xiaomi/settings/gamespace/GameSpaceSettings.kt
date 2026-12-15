@@ -43,6 +43,16 @@ object GameSpaceSettings {
     const val KEY_ENGINE_MODE = "engine_mode"           // FpsEngine.MODE_OFF / MODE_AUTO / FPS
     const val KEY_ENGINE_PRIORITY = "engine_priority"   // FpsEngine.PRIORITY_*
 
+    // Panel 2.0
+    const val KEY_REJECT_CALLS = "reject_calls"
+    /** Apps opened in a floating window from the panel, most recent first. */
+    const val KEY_FLOAT_APPS = "float_apps"
+
+    /** Eco / Balance / Extreme: a thermal profile plus an FPS Engine priority. */
+    const val PROFILE_ECO = 0
+    const val PROFILE_BALANCE = 1
+    const val PROFILE_EXTREME = 2
+
     /** sconfig values, same ones the thermal profiles of XiaomiParts use. */
     const val THERMAL_KEEP = 0
     const val THERMAL_GAME = 19
@@ -54,8 +64,14 @@ object GameSpaceSettings {
     const val KEY_ORIG_HEADS_UP = "session_orig_heads_up"
     const val KEY_ORIG_BRIGHTNESS = "session_orig_brightness"
     const val KEY_ORIG_THERMAL = "session_orig_thermal"
+    const val KEY_ORIG_ZEN = "session_orig_zen"
+    const val KEY_ORIG_AUTO_ROTATE = "session_orig_auto_rotate"
+    const val KEY_ORIG_USER_ROTATION = "session_orig_user_rotation"
+    const val KEY_ORIG_PEAK_HZ = "session_orig_peak_hz"
+    const val KEY_ORIG_MIN_HZ = "session_orig_min_hz"
     val SESSION_KEYS = listOf(
         KEY_SESSION_PKG, KEY_ORIG_TOUCH, KEY_ORIG_HEADS_UP, KEY_ORIG_BRIGHTNESS, KEY_ORIG_THERMAL,
+        KEY_ORIG_ZEN, KEY_ORIG_AUTO_ROTATE, KEY_ORIG_USER_ROTATION, KEY_ORIG_PEAK_HZ, KEY_ORIG_MIN_HZ,
         // Phase 1 keys: still cleared so an old unfinished session cannot linger.
         "session_set_bypass", "session_set_touch", "session_prev_heads_up",
         "session_set_brightness", "session_prev_thermal",
@@ -106,6 +122,38 @@ object GameSpaceSettings {
 
     fun enginePriority(context: Context) =
         prefs(context).getInt(KEY_ENGINE_PRIORITY, FpsEngine.PRIORITY_BALANCE)
+
+    fun profile(context: Context): Int {
+        val thermal = thermal(context)
+        return when {
+            thermal == THERMAL_KEEP -> PROFILE_ECO
+            enginePriority(context) == FpsEngine.PRIORITY_SMOOTH -> PROFILE_EXTREME
+            else -> PROFILE_BALANCE
+        }
+    }
+
+    fun setProfile(context: Context, profile: Int) {
+        val (thermal, priority) = when (profile) {
+            PROFILE_ECO -> THERMAL_KEEP to FpsEngine.PRIORITY_TEMPERATURE
+            PROFILE_EXTREME -> THERMAL_PERFORMANCE to FpsEngine.PRIORITY_SMOOTH
+            else -> THERMAL_PERFORMANCE to FpsEngine.PRIORITY_BALANCE
+        }
+        prefs(context).edit()
+            .putInt(KEY_THERMAL, thermal)
+            .putInt(KEY_ENGINE_PRIORITY, priority)
+            .apply()
+    }
+
+    fun floatApps(context: Context): List<String> =
+        prefs(context).getString(KEY_FLOAT_APPS, null)?.split(',')?.filter { it.isNotBlank() }
+            ?: emptyList()
+
+    fun rememberFloatApp(context: Context, pkg: String) {
+        val list = (listOf(pkg) + floatApps(context).filter { it != pkg }).take(MAX_FLOAT_APPS)
+        prefs(context).edit().putString(KEY_FLOAT_APPS, list.joinToString(",")).apply()
+    }
+
+    const val MAX_FLOAT_APPS = 5
 
     /** "On · 3 games" / "Off", for the Hub. */
     fun summary(context: Context): String {

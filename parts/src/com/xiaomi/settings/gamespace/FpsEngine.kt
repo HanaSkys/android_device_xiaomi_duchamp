@@ -145,6 +145,44 @@ class FpsEngine(
         Log.i(TAG, "Stopped for $pkg at level $level")
     }
 
+    /**
+     * The game left the screen for a moment: drop every ceiling (closing the device
+     * does it) but keep what was learned, so resume() carries on where it was.
+     */
+    fun pause() {
+        if (dev == null) return
+        handler.removeCallbacks(tick)
+        try {
+            dev?.close()
+        } catch (e: IOException) {
+            Log.w(TAG, "close failed", e)
+        }
+        dev = null
+        gpuFloor = -1
+        Log.i(TAG, "Paused for $pkg at level $level")
+    }
+
+    fun resume(): Boolean {
+        if (dev != null) return true
+        dev = try {
+            FileOutputStream(DEVICE)
+        } catch (e: IOException) {
+            Log.w(TAG, "Cannot reopen $DEVICE: ${e.message}")
+            null
+        } ?: return false
+        if (pacerVersion() >= 2 && touchMs > 0) writeOptional("touch $touchMs")
+        // The kernel forgot our ceilings when the device closed: put the current level back.
+        val keep = level
+        level = 0
+        if (keep > 0) setLevel(keep, SystemClock.elapsedRealtime())
+        lastChange = SystemClock.elapsedRealtime()
+        window.clear()
+        gpuWindow.clear()
+        Log.i(TAG, "Resumed for $pkg at level $level")
+        handler.post(tick)
+        return dev != null
+    }
+
     fun summary(): Summary? {
         if (statTicks < MIN_STAT_TICKS) return null
         return Summary(

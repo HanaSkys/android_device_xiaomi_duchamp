@@ -28,6 +28,10 @@ data class GameMetrics(
     val batteryPct: Int? = null,
     /** Download + upload of the whole device, bytes per second. */
     val netBytesPerSec: Long? = null,
+    /** Big-core clock as a share of its top clock, %. */
+    val cpuPct: Int? = null,
+    /** GPU time per frame over the frame budget, %. */
+    val gpuLoadPct: Int? = null,
 ) {
     companion object {
         /** First field of the GED KPI line is the frame rate GED is tracking. */
@@ -40,9 +44,21 @@ data class GameMetrics(
             "/sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq"
         }
 
+        /** Top clock of the fastest cluster, read once. */
+        private val cpuMaxKhz: Long? by lazy {
+            listOf(7, 4, 0).firstNotNullOfOrNull {
+                readText("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq")?.trim()?.toLongOrNull()
+            }
+        }
+
         fun read(context: Context): GameMetrics {
-            val fps = readText(GED_KPI)?.substringBefore(',')?.trim()?.toIntOrNull()
-                ?.takeIf { it in 1..240 }
+            val kpi = readText(GED_KPI)?.trim()?.split(',')
+            val fps = kpi?.getOrNull(0)?.trim()?.toIntOrNull()?.takeIf { it in 1..240 }
+            // Same reading the FPS Engine uses: GPU ns per frame, against the frame time.
+            val gpuNs = kpi?.getOrNull(2)?.trim()?.toLongOrNull()
+            val gpuLoad = if (fps != null && gpuNs != null && gpuNs > 0) {
+                (gpuNs * fps / 1e7).toInt().coerceIn(0, 100)
+            } else null
             val cpuKhz = CPU_FREQS.mapNotNull { readText(it)?.trim()?.toLongOrNull() }.maxOrNull()
             val gpuKhz = readText(GPU_FREQ)?.trim()?.split(Regex("\\s+"))?.getOrNull(1)?.toIntOrNull()
             val temp = readText(BOARD_TEMP)?.trim()?.toIntOrNull()?.takeIf { it > 0 }
@@ -56,6 +72,10 @@ data class GameMetrics(
                 batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                     ?.takeIf { it in 0..100 },
                 netBytesPerSec = netSpeed(),
+                cpuPct = cpuKhz?.let { khz ->
+                    cpuMaxKhz?.takeIf { it > 0 }?.let { (khz * 100 / it).toInt().coerceIn(0, 100) }
+                },
+                gpuLoadPct = gpuLoad,
             )
         }
 

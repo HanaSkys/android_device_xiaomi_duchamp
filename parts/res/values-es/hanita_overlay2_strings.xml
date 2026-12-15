@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="hub_ov2_temp">Temp</string>
+    <string name="hub_ov2_power">Consumo</string>
+    <string name="hub_ov2_profile">Perfil</string>
+    <string name="hub_ov2_p_balance">Balance</string>
+    <string name="hub_ov2_p_extreme">Extremo</string>
+    <string name="hub_ov2_notifications">Notificaciones</string>
+    <string name="hub_ov2_n_normal">Normal</string>
+    <string name="hub_ov2_n_quiet">Sin avisos</string>
+    <string name="hub_ov2_n_dnd">No molestar</string>
+    <string name="hub_ov2_brightness">Brillo</string>
+    <string name="hub_ov2_brightness_lock">Bloquear brillo</string>
+    <string name="hub_ov2_volume">Volumen</string>
+    <string name="hub_ov2_t_crosshair">Mira</string>
+    <string name="hub_ov2_t_rotation">Rotación</string>
+    <string name="hub_ov2_t_ram">Limpiar RAM</string>
+    <string name="hub_ov2_t_calls">Llamadas</string>
+    <string name="hub_ov2_screenshot">Captura</string>
+    <string name="hub_ov2_float">Ventana flotante</string>
+    <string name="hub_ov2_float_empty">Abre una app una vez y aparecerá aquí</string>
+    <string name="hub_ov2_ram_freed">%1$d MB liberados</string>
+    <string name="hub_ov2_ram_nothing">No había nada que limpiar</string>
+    <string name="hub_ov2_call_rejected">Llamada rechazada durante el juego</string>
+    <string name="hub_ov2_float_failed">Las ventanas flotantes no están disponibles</string>
+</resources>

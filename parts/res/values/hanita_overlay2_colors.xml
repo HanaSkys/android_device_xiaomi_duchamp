@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Game Space 2.0 panel (always dark, sakura) -->
+<resources>
+    <color name="hub_ov_wing">#FF0B080E</color>
+    <color name="hub_ov_deep">#FFD6336C</color>
+    <color name="hub_ov_scrim">#59000000</color>
+    <color name="hub_ov_seg_on">#FF1A0710</color>
+</resources>

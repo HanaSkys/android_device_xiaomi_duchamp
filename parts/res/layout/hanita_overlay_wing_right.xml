@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Game Space 2.0, right wing: brightness, volume, notifications, tiles, floating apps -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ov_wing_right"
+    android:layout_width="340dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_ov_wing"
+    android:clickable="true"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ov_bright_lock"
+            style="@style/HubOv2RoundButton"
+            android:contentDescription="@string/hub_ov2_brightness_lock"
+            android:src="@drawable/ic_ov_lock" />
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="10dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_hub_brightness"
+            android:tint="@color/hub_ov_sub" />
+
+        <SeekBar
+            android:id="@+id/ov_bright"
+            style="@style/HubOv2Slider"
+            android:contentDescription="@string/hub_ov2_brightness"
+            android:max="1000" />
+
+        <ImageView
+            android:id="@+id/ov_shot"
+            style="@style/HubOv2RoundButton"
+            android:contentDescription="@string/hub_ov2_screenshot"
+            android:src="@drawable/ic_ov_screenshot" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="49dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_ov_volume"
+            android:tint="@color/hub_ov_sub" />
+
+        <SeekBar
+            android:id="@+id/ov_volume"
+            style="@style/HubOv2Slider"
+            android:layout_marginEnd="32dp"
+            android:contentDescription="@string/hub_ov2_volume" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/HubOv2Group" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/ov_n_normal" style="@style/HubOv2Segment" android:text="@string/hub_ov2_n_normal" />
+        <TextView android:id="@+id/ov_n_quiet" style="@style/HubOv2Segment" android:text="@string/hub_ov2_n_quiet" />
+        <TextView android:id="@+id/ov_n_dnd" style="@style/HubOv2Segment" android:text="@string/hub_ov2_n_dnd" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+        <LinearLayout android:id="@+id/ov_t_hz" style="@style/HubOv2Tile">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_hub_display" />
+            <TextView android:id="@+id/ov_t_hz_text" style="@style/HubOv2TileText" android:text="—" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_touch" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_hub_touch" />
+            <TextView android:id="@+id/ov_t_touch_text" style="@style/HubOv2TileText" android:text="@string/hub_ov_t_touch" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_bypass" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_bh_bypass" />
+            <TextView android:id="@+id/ov_t_bypass_text" style="@style/HubOv2TileText" android:text="@string/hub_ov_t_bypass" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_crosshair" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_ov_crosshair" />
+            <TextView android:id="@+id/ov_t_crosshair_text" style="@style/HubOv2TileText" android:text="@string/hub_ov2_t_crosshair" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+        <LinearLayout android:id="@+id/ov_t_rotation" style="@style/HubOv2Tile">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_ov_rotation" />
+            <TextView android:id="@+id/ov_t_rotation_text" style="@style/HubOv2TileText" android:text="@string/hub_ov2_t_rotation" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_ram" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_hub_memory" />
+            <TextView android:id="@+id/ov_t_ram_text" style="@style/HubOv2TileText" android:text="@string/hub_ov2_t_ram" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_calls" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_ov_call_off" />
+            <TextView android:id="@+id/ov_t_calls_text" style="@style/HubOv2TileText" android:text="@string/hub_ov2_t_calls" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ov_t_mini" style="@style/HubOv2Tile" android:layout_marginStart="6dp">
+            <ImageView style="@style/HubOverlayTileIcon" android:src="@drawable/ic_hub_monitor" />
+            <TextView android:id="@+id/ov_t_mini_text" style="@style/HubOv2TileText" android:text="@string/hub_ov_t_monitor" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="@string/hub_ov2_float"
+            android:src="@drawable/ic_ov_float"
+            android:tint="@color/hub_ov_sub" />
+
+        <LinearLayout
+            android:id="@+id/ov_float"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/ov_float_empty"
+            style="@style/HubOv2Label"
+            android:layout_width="0dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:maxLines="2"
+            android:text="@string/hub_ov2_float_empty"
+            android:textAllCaps="false"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

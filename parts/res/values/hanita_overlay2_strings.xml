@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="hub_ov2_title" translatable="false">GAME SPACE</string>
+    <string name="hub_ov2_cpu" translatable="false">CPU</string>
+    <string name="hub_ov2_gpu" translatable="false">GPU</string>
+    <string name="hub_ov2_ghz" translatable="false">GHz</string>
+    <string name="hub_ov2_mhz" translatable="false">MHz</string>
+    <string name="hub_ov2_temp">Temp</string>
+    <string name="hub_ov2_power">Power</string>
+    <string name="hub_ov2_profile">Profile</string>
+    <string name="hub_ov2_p_eco" translatable="false">Eco</string>
+    <string name="hub_ov2_p_balance">Balance</string>
+    <string name="hub_ov2_p_extreme">Extreme</string>
+    <string name="hub_ov2_notifications">Notifications</string>
+    <string name="hub_ov2_n_normal">Normal</string>
+    <string name="hub_ov2_n_quiet">No pop-ups</string>
+    <string name="hub_ov2_n_dnd">Do not disturb</string>
+    <string name="hub_ov2_brightness">Brightness</string>
+    <string name="hub_ov2_brightness_lock">Lock brightness</string>
+    <string name="hub_ov2_volume">Volume</string>
+    <string name="hub_ov2_t_hz" translatable="false">%1$d Hz</string>
+    <string name="hub_ov2_t_crosshair">Crosshair</string>
+    <string name="hub_ov2_t_rotation">Rotation</string>
+    <string name="hub_ov2_t_ram">Clear RAM</string>
+    <string name="hub_ov2_t_calls">Calls</string>
+    <string name="hub_ov2_screenshot">Screenshot</string>
+    <string name="hub_ov2_float">Floating window</string>
+    <string name="hub_ov2_float_empty">Open an app once and it shows up here</string>
+    <string name="hub_ov2_ram_freed">%1$d MB freed</string>
+    <string name="hub_ov2_ram_nothing">Nothing to clear</string>
+    <string name="hub_ov2_call_rejected">Call rejected during the game</string>
+    <string name="hub_ov2_float_failed">Floating windows are not available</string>
+</resources>
