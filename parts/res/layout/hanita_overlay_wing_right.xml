@@ -3,7 +3,7 @@
      SPDX-FileCopyrightText: 2026 HanaSkys
      SPDX-License-Identifier: Apache-2.0
 -->
-<!-- Game Space 2.0, right wing: brightness, volume, notifications, tiles, floating apps -->
+<!-- Game Space 2.0, right wing: brightness, volume, notifications, tiles -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ov_wing_right"
     android:layout_width="340dp"
@@ -120,38 +120,4 @@
         </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:contentDescription="@string/hub_ov2_float"
-            android:src="@drawable/ic_ov_float"
-            android:tint="@color/hub_ov_sub" />
-
-        <LinearLayout
-            android:id="@+id/ov_float"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="horizontal" />
-
-        <TextView
-            android:id="@+id/ov_float_empty"
-            style="@style/HubOv2Label"
-            android:layout_width="0dp"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:maxLines="2"
-            android:text="@string/hub_ov2_float_empty"
-            android:textAllCaps="false"
-            android:visibility="gone" />
-    </LinearLayout>
 </LinearLayout>

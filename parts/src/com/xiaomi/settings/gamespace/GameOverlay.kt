@@ -74,8 +74,6 @@ class GameOverlay(private val service: GameSpaceService) {
         /** Frees memory in the background; [done] gets the MB freed, on the main thread. */
         fun clearRam(done: (Int) -> Unit)
         fun takeScreenshot()
-        fun floatingApps(): List<String>
-        fun openFloating(pkg: String): Boolean
     }
 
     private val context: Context =
@@ -331,37 +329,6 @@ class GameOverlay(private val service: GameSpaceService) {
                 toast(if (mb > 0) service.getString(R.string.hub_ov2_ram_freed, mb)
                       else service.getString(R.string.hub_ov2_ram_nothing))
             }
-        }
-
-        bindFloating(v)
-    }
-
-    private fun bindFloating(v: View) {
-        val row = v.findViewById<LinearLayout>(R.id.ov_float)
-        val apps = actions.floatingApps()
-        val empty = v.findViewById<View>(R.id.ov_float_empty)
-        if (apps.isEmpty()) {
-            row.visibility = View.GONE
-            empty.visibility = View.VISIBLE
-            return
-        }
-        val pm = service.packageManager
-        apps.forEachIndexed { i, pkg ->
-            val icon = try { pm.getApplicationIcon(pkg) } catch (e: Exception) { return@forEachIndexed }
-            val label = try { pm.getApplicationInfo(pkg, 0).loadLabel(pm) } catch (e: Exception) { pkg }
-            val iv = ImageView(context).apply {
-                setImageDrawable(icon)
-                contentDescription = label
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                setBackgroundResource(R.drawable.bg_ov_round)
-                setOnClickListener {
-                    closePanel()
-                    if (!actions.openFloating(pkg)) toast(service.getString(R.string.hub_ov2_float_failed))
-                }
-            }
-            row.addView(iv, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
-                if (i > 0) marginStart = dp(8)
-            })
         }
     }
 

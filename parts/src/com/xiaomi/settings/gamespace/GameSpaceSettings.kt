@@ -45,8 +45,6 @@ object GameSpaceSettings {
 
     // Panel 2.0
     const val KEY_REJECT_CALLS = "reject_calls"
-    /** Apps opened in a floating window from the panel, most recent first. */
-    const val KEY_FLOAT_APPS = "float_apps"
 
     /** Eco / Balance / Extreme: a thermal profile plus an FPS Engine priority. */
     const val PROFILE_ECO = 0
@@ -143,17 +141,6 @@ object GameSpaceSettings {
             .putInt(KEY_ENGINE_PRIORITY, priority)
             .apply()
     }
-
-    fun floatApps(context: Context): List<String> =
-        prefs(context).getString(KEY_FLOAT_APPS, null)?.split(',')?.filter { it.isNotBlank() }
-            ?: emptyList()
-
-    fun rememberFloatApp(context: Context, pkg: String) {
-        val list = (listOf(pkg) + floatApps(context).filter { it != pkg }).take(MAX_FLOAT_APPS)
-        prefs(context).edit().putString(KEY_FLOAT_APPS, list.joinToString(",")).apply()
-    }
-
-    const val MAX_FLOAT_APPS = 5
 
     /** "On · 3 games" / "Off", for the Hub. */
     fun summary(context: Context): String {

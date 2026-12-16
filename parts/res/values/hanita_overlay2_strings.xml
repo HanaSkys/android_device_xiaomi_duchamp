@@ -28,13 +28,7 @@
     <string name="hub_ov2_t_ram">Clear RAM</string>
     <string name="hub_ov2_t_calls">Calls</string>
     <string name="hub_ov2_screenshot">Screenshot</string>
-    <string name="hub_ov2_float">Floating window</string>
-    <string name="hub_ov2_float_empty">Open an app once and it shows up here</string>
     <string name="hub_ov2_ram_freed">%1$d MB freed</string>
     <string name="hub_ov2_ram_nothing">Nothing to clear</string>
     <string name="hub_ov2_call_rejected">Call rejected during the game</string>
-    <string name="hub_ov2_float_failed">Floating windows are not available</string>
-    <string name="hub_ov2_float_full">Full screen</string>
-    <string name="hub_ov2_float_close">Close</string>
-    <string name="hub_ov2_float_resize">Resize</string>
 </resources>

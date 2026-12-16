@@ -6,7 +6,6 @@
 package com.xiaomi.settings.gamespace
 
 import android.app.ActivityManager
-import android.app.ActivityOptions
 import android.app.ActivityTaskManager
 import android.app.NotificationManager
 import android.app.Service
@@ -72,7 +71,6 @@ class GameSpaceService : Service() {
     private var pausedAt = 0L
     private var pausedTotal = 0L
     private var callGuard: TelephonyCallback? = null
-    private val floating by lazy { FloatingWindow(this) }
 
     private val evaluate = Runnable { evaluateForeground() }
     private val endSession = Runnable { stopSession() }
@@ -100,7 +98,6 @@ class GameSpaceService : Service() {
     private val taskListener = object : TaskStackListener() {
         override fun onTaskStackChanged() {
             handler.post(evaluate)
-            handler.post { floating.onTaskStackChanged() }
         }
     }
 
@@ -239,8 +236,6 @@ class GameSpaceService : Service() {
 
         override fun clearRam(done: (Int) -> Unit) = clearMemory(done)
         override fun takeScreenshot() = screenshot()
-        override fun floatingApps() = floatingCandidates().map { it.first }
-        override fun openFloating(pkg: String) = launchFloating(pkg)
     }
 
     private val notifications get() = getSystemService(NotificationManager::class.java)
@@ -301,7 +296,6 @@ class GameSpaceService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (sessionPkg != null) stopSession()
-        floating.detach()
         if (listenerRegistered) {
             try {
                 ActivityTaskManager.getService().unregisterTaskStackListener(taskListener)
@@ -340,20 +334,12 @@ class GameSpaceService : Service() {
                 handler.removeCallbacks(pauseLater)
                 handler.removeCallbacks(endSession)
                 stopSession()
-            } else if (!paused && !isFloatingOnTop()) {
+            } else if (!paused) {
                 // Short grace period: login dialogs or ads should not even pause the session.
                 handler.removeCallbacks(pauseLater)
                 handler.postDelayed(pauseLater, EXIT_DELAY_MS)
             }
         }
-    }
-
-    /** An app opened in a floating window from the panel: the game is still on screen behind it. */
-    private fun isFloatingOnTop(): Boolean = try {
-        ActivityTaskManager.getService().getFocusedRootTaskInfo()
-            ?.configuration?.windowConfiguration?.windowingMode == WINDOWING_MODE_FREEFORM
-    } catch (e: Exception) {
-        false
     }
 
     /**
@@ -737,56 +723,6 @@ class GameSpaceService : Service() {
         null
     }
 
-    /**
-     * Apps for the floating row: the ones opened from it before, then recent apps.
-     * Each comes with its recent task id when it has one (-1 otherwise).
-     */
-    private fun floatingCandidates(): List<Pair<String, Int>> {
-        val skip = setOfNotNull(sessionPkg, packageName, homePackage(), "com.android.systemui")
-        val recents = mutableListOf<Pair<String, Int>>()
-        try {
-            @Suppress("DEPRECATION")
-            getSystemService(ActivityManager::class.java)
-                .getRecentTasks(MAX_RECENTS, ActivityManager.RECENT_IGNORE_UNAVAILABLE)
-                .forEach { t ->
-                    val pkg = t.baseIntent?.component?.packageName ?: t.baseActivity?.packageName
-                    if (pkg != null) recents += pkg to t.taskId
-                }
-        } catch (e: Exception) {
-            Log.w(TAG, "Cannot read recent apps", e)
-        }
-        val taskOf = recents.groupBy({ it.first }, { it.second }).mapValues { it.value.first() }
-        val order = GameSpaceSettings.floatApps(this) + recents.map { it.first }
-        return order.distinct()
-            .filter { it !in skip && packageManager.getLaunchIntentForPackage(it) != null }
-            .take(GameSpaceSettings.MAX_FLOAT_APPS)
-            .map { it to (taskOf[it] ?: -1) }
-    }
-
-    /** Opens [pkg] in a freeform window over the game (needs freeform window support). */
-    private fun launchFloating(pkg: String): Boolean {
-        val options = ActivityOptions.makeBasic()
-        options.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM)
-        options.setLaunchBounds(FloatingWindow.launchBounds(this))
-        val taskId = floatingCandidates().firstOrNull { it.first == pkg }?.second ?: -1
-        return try {
-            if (taskId >= 0) {
-                ActivityTaskManager.getService().startActivityFromRecents(taskId, options.toBundle())
-            } else {
-                val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(intent, options.toBundle())
-            }
-            GameSpaceSettings.rememberFloatApp(this, pkg)
-            floating.attach(pkg)
-            Log.i(TAG, "Floating window: $pkg (task $taskId)")
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Cannot open $pkg in a floating window", e)
-            false
-        }
-    }
-
     companion object {
         private const val TAG = "HanitaGameSpace"
         private const val HEADS_UP = "heads_up_notifications_enabled"
@@ -796,13 +732,11 @@ class GameSpaceService : Service() {
         private const val POLL_MS = 1_000L
         private const val MAX_FPS_SAMPLES = 4 * 60 * 60
         private const val MERGE_MS = 60_000L
-        private const val WINDOWING_MODE_FREEFORM = 5   // WindowConfiguration.WINDOWING_MODE_FREEFORM
         private const val PEAK_HZ = "peak_refresh_rate"
         private const val MIN_HZ = "min_refresh_rate"
         private const val MB = 1024L * 1024L
         private const val SCREENSHOT_OTHER = 5   // WindowManager.ScreenshotSource
         private const val RAM_SETTLE_MS = 1_000L
-        private const val MAX_RECENTS = 15
 
         fun start(context: Context) {
             context.startService(Intent(context, GameSpaceService::class.java))
