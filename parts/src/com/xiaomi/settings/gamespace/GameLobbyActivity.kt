@@ -290,10 +290,13 @@ class GameLobbyActivity : Activity() {
         findViewById<TextView>(R.id.stats_count).text = inRange.size.toString()
         val withStable = inRange.filter { it.stablePercent >= 0 && it.durationMs > 0 }
         val stableTime = withStable.sumOf { it.durationMs }
-        findViewById<TextView>(R.id.stats_stable).text = if (stableTime > 0) {
-            getString(R.string.lobby_percent,
-                (withStable.sumOf { it.stablePercent.toLong() * it.durationMs } / stableTime).toInt())
-        } else dash()
+        val avgStable = if (stableTime > 0) {
+            (withStable.sumOf { it.stablePercent.toLong() * it.durationMs } / stableTime).toInt()
+        } else -1
+        findViewById<TextView>(R.id.stats_stable).apply {
+            text = if (avgStable >= 0) getString(R.string.lobby_percent, avgStable) else dash()
+            setTextColor(stableColor(avgStable))
+        }
 
         val perDay = SessionHistory.minutesPerDay(sessions, days)
         val chart = findViewById<PlayTimeChartView>(R.id.stats_chart)
@@ -302,9 +305,11 @@ class GameLobbyActivity : Activity() {
             val weeks = IntArray(4) { w -> (0 until 7).sumOf { d -> perDay[w * 7 + d] } }
             chart.set(weeks, (1..4).map { getString(R.string.stats_week_label, it) })
         } else {
-            val fmt = SimpleDateFormat("EEEEE", Locale.getDefault())
+            // Two letters ("Lu", "Ma", "Mi"…): one letter repeats in Spanish (M = martes and miércoles).
+            val fmt = SimpleDateFormat("EEE", Locale.getDefault())
             val labels = (6 downTo 0).map { back ->
-                fmt.format(Date(startOfDay(back))).uppercase(Locale.getDefault())
+                fmt.format(Date(startOfDay(back))).replace(".", "").take(2)
+                    .replaceFirstChar { it.titlecase(Locale.getDefault()) }
             }
             chart.set(perDay, labels)
         }
@@ -315,12 +320,13 @@ class GameLobbyActivity : Activity() {
             val row = inflater.inflate(R.layout.hanita_lobby_session_row, list, false)
             row.findViewById<TextView>(R.id.s_game).text = labelOf(s.pkg)
             row.findViewById<TextView>(R.id.s_when).text = sessionWhen(s.start)
-            val minutes = TimeUnit.MILLISECONDS.toMinutes(s.durationMs).toInt()
-            row.findViewById<TextView>(R.id.s_time).text = getString(R.string.lobby_clock_time, minutes / 60, minutes % 60)
+            row.findViewById<TextView>(R.id.s_time).text = shortDuration(s.durationMs)
             row.findViewById<TextView>(R.id.s_fps).text =
                 s.avgFps.takeIf { it > 0 }?.let { getString(R.string.lobby_fps_value, it) } ?: dash()
-            row.findViewById<TextView>(R.id.s_stable).text =
-                s.stablePercent.takeIf { it >= 0 }?.let { getString(R.string.lobby_percent, it) } ?: dash()
+            row.findViewById<TextView>(R.id.s_stable).apply {
+                text = s.stablePercent.takeIf { it >= 0 }?.let { getString(R.string.lobby_percent, it) } ?: dash()
+                setTextColor(stableColor(s.stablePercent))
+            }
             row.findViewById<TextView>(R.id.s_temp).text =
                 s.maxTempTenths.takeIf { it > 0 }?.let { getString(R.string.lobby_temp_value, (it + 5) / 10) } ?: dash()
             // Power is only measured on battery (it reads -1 while charging).
@@ -371,6 +377,21 @@ class GameLobbyActivity : Activity() {
         val minutes = TimeUnit.MILLISECONDS.toMinutes(ms).toInt()
         return if (minutes >= 60) getString(R.string.lobby_h_min, minutes / 60, minutes % 60)
                else getString(R.string.lobby_min, minutes)
+    }
+
+    /** Table cell: "12 min" or "1 h 05". */
+    private fun shortDuration(ms: Long): String {
+        val minutes = TimeUnit.MILLISECONDS.toMinutes(ms).toInt()
+        return if (minutes >= 60) getString(R.string.lobby_h_short, minutes / 60, minutes % 60)
+               else getString(R.string.lobby_min, minutes)
+    }
+
+    /** Green when the game held its rate, amber when so-so, red when it kept dropping. */
+    private fun stableColor(percent: Int): Int = when {
+        percent < 0 -> 0xFFB9A6B0.toInt()
+        percent >= 80 -> 0xFF7EDC8C.toInt()
+        percent >= 50 -> 0xFFFFC46B.toInt()
+        else -> 0xFFFF7A7A.toInt()
     }
 
     private fun hoursText(ms: Long): String {

@@ -31,7 +31,7 @@
         <TextView android:id="@+id/s_when" style="@style/LobbyText.Sub" android:layout_marginTop="2dp" android:textSize="12sp" />
     </LinearLayout>
 
-    <TextView android:id="@+id/s_time" style="@style/LobbyCell" android:fontFamily="@font/hanita_orbitron" android:textSize="12sp" />
+    <TextView android:id="@+id/s_time" style="@style/LobbyCell" />
     <TextView android:id="@+id/s_fps" style="@style/LobbyCell" android:fontFamily="@font/hanita_orbitron" android:textSize="12sp" />
     <TextView android:id="@+id/s_stable" style="@style/LobbyCell" android:textColor="#FF7EDC8C" />
     <TextView android:id="@+id/s_temp" style="@style/LobbyCell" />
