@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="lobby_title">GAME SPACE</string>
+    <string name="lobby_ready">LISTO PARA JUGAR</string>
+    <string name="lobby_play">» JUGAR «</string>
+    <string name="lobby_add_game">Agregar juego</string>
+    <string name="lobby_played">jugadas</string>
+    <string name="lobby_avg_fps">FPS prom.</string>
+    <string name="lobby_max_temp">temp. máx.</string>
+    <string name="lobby_never">Sin partidas aún</string>
+    <string name="lobby_today">Hoy</string>
+    <string name="lobby_yesterday">Ayer</string>
+    <string name="lobby_days_ago">Hace %1$d días</string>
+    <string name="lobby_profile">PERFIL · %1$s</string>
+    <string name="lobby_engine">FPS Engine · %1$s · %2$s</string>
+    <string name="lobby_engine_fixed">%1$d FPS</string>
+    <string name="lobby_engine_off">FPS Engine · Apagado</string>
+    <string name="lobby_battery">Batería %1$d %%</string>
+    <string name="lobby_tab_stats">Estadísticas</string>
+    <string name="lobby_off_title">El Game Space está apagado</string>
+    <string name="lobby_turn_on">ACTIVAR</string>
+    <string name="lobby_empty_title">Agrega tus juegos</string>
+    <string name="lobby_settings">Ajustes del Game Space</string>
+    <string name="lobby_dnd">No molestar</string>
+    <string name="lobby_h_min">%1$d h %2$02d min</string>
+    <string name="lobby_min">%1$d min</string>
+    <string name="lobby_hours_short">%1$d h</string>
+    <string name="stats_title">ESTADÍSTICAS</string>
+    <string name="stats_week">Semana</string>
+    <string name="stats_month">Mes</string>
+    <string name="stats_sessions">sesiones</string>
+    <string name="stats_stable">estabilidad media</string>
+    <string name="stats_time">TIEMPO DE JUEGO</string>
+    <string name="stats_recent">ÚLTIMAS SESIONES</string>
+    <string name="stats_col_game">Juego</string>
+    <string name="stats_col_time">Duración</string>
+    <string name="stats_col_stable">Estable</string>
+    <string name="stats_col_temp">Temp.</string>
+    <string name="stats_col_power">Consumo</string>
+    <string name="stats_week_label">S%1$d</string>
+    <string name="stats_empty">Tus sesiones aparecen aquí cuando juegas más de un minuto</string>
+</resources>

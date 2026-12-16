@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/LobbyText"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:background="@drawable/bg_lobby_add"
+    android:clickable="true"
+    android:drawablePadding="12dp"
+    android:drawableStart="@drawable/ic_lobby_add"
+    android:drawableTint="#FFFFB3C9"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:paddingStart="14dp"
+    android:text="@string/lobby_add_game"
+    android:textColor="#FFFFB3C9"
+    android:textSize="16sp" />

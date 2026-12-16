@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Game Space lobby: games on the left, the chosen one on the right, stats in a second tab -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lobby_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.xiaomi.settings.gamespace.SakuraEmblemView
+        android:id="@+id/lobby_emblem"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no" />
+
+    <!-- Top bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp">
+
+        <TextView
+            android:id="@+id/lobby_heading"
+            style="@style/LobbyNumber"
+            android:letterSpacing="0.2"
+            android:textSize="17sp" />
+
+        <TextClock
+            style="@style/LobbyNumber"
+            android:layout_marginStart="16dp"
+            android:format12Hour="h:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="#FFCDBBC4"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/lobby_battery"
+            style="@style/LobbyText"
+            android:layout_marginStart="14dp"
+            android:textColor="#FFCDBBC4" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/lobby_profile"
+            style="@style/LobbyText.Accent"
+            android:background="@drawable/bg_lobby_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp" />
+
+        <LinearLayout
+            android:id="@+id/stats_ranges"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView android:id="@+id/stats_week" style="@style/LobbyPill" android:text="@string/stats_week" />
+            <TextView android:id="@+id/stats_month" style="@style/LobbyPill"
+                android:layout_marginStart="6dp" android:text="@string/stats_month" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== Lobby ===== -->
+    <FrameLayout
+        android:id="@+id/lobby_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="50dp"
+        android:layout_marginBottom="62dp">
+
+        <ScrollView
+            android:layout_width="290dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="20dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/lobby_games"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="300dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="24dp"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/lobby_ready"
+                style="@style/LobbyText.Accent"
+                android:letterSpacing="0.2"
+                android:text="@string/lobby_ready" />
+
+            <TextView
+                android:id="@+id/lobby_game_title"
+                style="@style/LobbyNumber"
+                android:layout_marginTop="8dp"
+                android:gravity="end"
+                android:maxLines="2"
+                android:textSize="26sp" />
+
+            <LinearLayout
+                android:id="@+id/lobby_stats"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <LinearLayout style="@style/LobbyStat">
+                    <TextView android:id="@+id/lobby_hours" style="@style/LobbyNumber" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/lobby_played" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/LobbyStat" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/lobby_fps" style="@style/LobbyNumber" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/lobby_avg_fps" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/LobbyStat" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/lobby_temp" style="@style/LobbyNumber" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/lobby_max_temp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/lobby_engine"
+                style="@style/LobbyText"
+                android:layout_marginTop="10dp"
+                android:textColor="#FFCDBBC4" />
+
+            <TextView
+                android:id="@+id/lobby_play"
+                android:layout_width="230dp"
+                android:layout_height="56dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_lobby_play"
+                android:clickable="true"
+                android:elevation="8dp"
+                android:focusable="true"
+                android:fontFamily="@font/hanita_orbitron"
+                android:fontVariationSettings="\'wght\' 800"
+                android:gravity="center"
+                android:letterSpacing="0.15"
+                android:outlineAmbientShadowColor="@color/hub_ov_accent"
+                android:outlineSpotShadowColor="@color/hub_ov_accent"
+                android:text="@string/lobby_play"
+                android:textColor="#FFFFFFFF"
+                android:textSize="19sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- ===== Stats ===== -->
+    <LinearLayout
+        android:id="@+id/stats_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="50dp"
+        android:layout_marginBottom="62dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="330dp"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout style="@style/LobbyStat" android:layout_width="0dp"
+                    android:layout_weight="1" android:gravity="start">
+                    <TextView android:id="@+id/stats_total" style="@style/LobbyNumber" android:textSize="17sp" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/lobby_played" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/LobbyStat" android:layout_width="0dp"
+                    android:layout_marginStart="8dp" android:layout_weight="1" android:gravity="start">
+                    <TextView android:id="@+id/stats_count" style="@style/LobbyNumber" android:textSize="17sp" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/stats_sessions" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/LobbyStat" android:layout_width="0dp"
+                    android:layout_marginStart="8dp" android:layout_weight="1" android:gravity="start">
+                    <TextView android:id="@+id/stats_stable" style="@style/LobbyNumber"
+                        android:textColor="#FF7EDC8C" android:textSize="17sp" />
+                    <TextView style="@style/LobbyText.Sub" android:layout_marginTop="3dp" android:text="@string/stats_stable" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="10dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_lobby_panel"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView style="@style/LobbyText.Accent" android:text="@string/stats_time" />
+
+                <com.xiaomi.settings.gamespace.PlayTimeChartView
+                    android:id="@+id/stats_chart"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginTop="6dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="20dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView style="@style/LobbyText.Accent" android:text="@string/stats_recent" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:paddingStart="11dp"
+                android:paddingEnd="8dp">
+
+                <TextView style="@style/LobbyCell" android:layout_weight="2.2"
+                    android:text="@string/stats_col_game" android:textColor="#FFB9A6B0" />
+                <TextView style="@style/LobbyCell" android:text="@string/stats_col_time" android:textColor="#FFB9A6B0" />
+                <TextView style="@style/LobbyCell" android:text="@string/stats_col_fps" android:textColor="#FFB9A6B0" />
+                <TextView style="@style/LobbyCell" android:text="@string/stats_col_stable" android:textColor="#FFB9A6B0" />
+                <TextView style="@style/LobbyCell" android:text="@string/stats_col_temp" android:textColor="#FFB9A6B0" />
+                <TextView style="@style/LobbyCell" android:text="@string/stats_col_power" android:textColor="#FFB9A6B0" />
+            </LinearLayout>
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/stats_sessions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
+            <TextView
+                android:id="@+id/stats_empty"
+                style="@style/LobbyText.Sub"
+                android:layout_width="match_parent"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:maxLines="3"
+                android:text="@string/stats_empty"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom: tabs in the middle, quick buttons on the right -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tab_lobby"
+            style="@style/LobbyTab"
+            android:background="@drawable/bg_lobby_tab_left"
+            android:drawableStart="@drawable/ic_lobby_home"
+            android:text="@string/lobby_tab_lobby" />
+
+        <TextView
+            android:id="@+id/tab_stats"
+            style="@style/LobbyTab"
+            android:background="@drawable/bg_lobby_tab_right"
+            android:drawableStart="@drawable/ic_lobby_stats"
+            android:text="@string/lobby_tab_stats" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="8dp"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/lobby_dnd"
+            style="@style/LobbyIconButton"
+            android:contentDescription="@string/lobby_dnd"
+            android:src="@drawable/ic_hub_bell_off" />
+
+        <ImageView
+            android:id="@+id/lobby_settings"
+            style="@style/LobbyIconButton"
+            android:layout_marginStart="10dp"
+            android:contentDescription="@string/lobby_settings"
+            android:src="@drawable/ic_lobby_settings" />
+    </LinearLayout>
+</FrameLayout>

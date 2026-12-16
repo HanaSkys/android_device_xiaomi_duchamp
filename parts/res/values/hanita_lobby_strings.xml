@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="lobby_label" translatable="false">Game Space</string>
+    <string name="lobby_brand" translatable="false">HANITA</string>
+    <string name="lobby_dot" translatable="false">" · "</string>
+    <string name="lobby_title">GAME SPACE</string>
+    <string name="lobby_ready">READY TO PLAY</string>
+    <string name="lobby_play">» PLAY «</string>
+    <string name="lobby_add_game">Add game</string>
+    <string name="lobby_played">played</string>
+    <string name="lobby_avg_fps">avg FPS</string>
+    <string name="lobby_max_temp">max temp</string>
+    <string name="lobby_never">Not played yet</string>
+    <string name="lobby_today">Today</string>
+    <string name="lobby_yesterday">Yesterday</string>
+    <string name="lobby_days_ago">%1$d days ago</string>
+    <string name="lobby_last_format" translatable="false">%1$s · %2$s</string>
+    <string name="lobby_profile">PROFILE · %1$s</string>
+    <string name="lobby_engine">FPS Engine · %1$s · %2$s</string>
+    <string name="lobby_engine_fixed">%1$d FPS</string>
+    <string name="lobby_engine_off">FPS Engine · Off</string>
+    <string name="lobby_battery">Battery %1$d%%</string>
+    <string name="lobby_tab_lobby" translatable="false">Lobby</string>
+    <string name="lobby_tab_stats">Stats</string>
+    <string name="lobby_off_title">Game Space is off</string>
+    <string name="lobby_turn_on">TURN ON</string>
+    <string name="lobby_empty_title">Add your games</string>
+    <string name="lobby_settings">Game Space settings</string>
+    <string name="lobby_dnd">Do not disturb</string>
+    <string name="lobby_h_min">%1$d h %2$02d min</string>
+    <string name="lobby_min">%1$d min</string>
+    <string name="lobby_hours_short">%1$d h</string>
+    <string name="lobby_dash" translatable="false">—</string>
+    <string name="lobby_fps_value" translatable="false">%1$d</string>
+    <string name="lobby_temp_value" translatable="false">%1$d °C</string>
+    <string name="lobby_percent" translatable="false">%1$d %%</string>
+    <string name="lobby_watts" translatable="false">%1$.1f W</string>
+    <string name="lobby_clock_time" translatable="false">%1$d:%2$02d</string>
+    <string name="stats_title">STATS</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_sessions">sessions</string>
+    <string name="stats_stable">avg stability</string>
+    <string name="stats_time">PLAY TIME</string>
+    <string name="stats_recent">LATEST SESSIONS</string>
+    <string name="stats_col_game">Game</string>
+    <string name="stats_col_time">Time</string>
+    <string name="stats_col_fps" translatable="false">FPS</string>
+    <string name="stats_col_stable">Stable</string>
+    <string name="stats_col_temp">Temp</string>
+    <string name="stats_col_power">Power</string>
+    <string name="stats_week_label">W%1$d</string>
+    <string name="stats_empty">Your sessions show up here once you play for more than a minute</string>
+</resources>

@@ -195,6 +195,35 @@
             android:name=".gamespace.GameSpaceService"
             android:exported="false" />
 
+        <!-- Hanita Mods: Game Space lobby (own launcher icon) and its Quick Settings tile -->
+        <activity
+            android:name=".gamespace.GameLobbyActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:icon="@drawable/ic_gs_launcher"
+            android:label="@string/lobby_label"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false"
+            android:roundIcon="@drawable/ic_gs_launcher"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity="com.xiaomi.settings.gamespace"
+            android:theme="@style/Theme.HanitaLobby">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".gamespace.GameSpaceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_gs_tile"
+            android:label="@string/lobby_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Hanita Mods: screen resolution -->
         <activity
             android:name=".hub.ResolutionActivity"
