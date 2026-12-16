@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="gs4_active">ACTIVE</string>
+    <string name="gs4_off">OFF</string>
+    <string name="gs4_summary">%1$s · Profile %2$s · %3$s</string>
+    <string name="gs4_engine_short">FPS Engine %1$s</string>
+    <string name="gs4_engine_short_off">FPS Engine off</string>
+    <string name="gs4_open_lobby">OPEN GAME LOBBY</string>
+    <string name="gs4_section_mode">Performance mode</string>
+    <string name="gs4_eco_desc">Battery first: your usual thermal profile, FPS Engine on Temperature</string>
+    <string name="gs4_balance_desc">Performance thermal profile with FPS Engine on Balance (recommended)</string>
+    <string name="gs4_extreme_desc">Full CPU: Performance profile and FPS Engine on Smoothness</string>
+    <string name="gs4_calls_title">Reject calls</string>
+    <string name="gs4_calls_body">Incoming calls are rejected while you play</string>
+</resources>

@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.xiaomi.settings.R
 import com.xiaomi.settings.gamespace.FpsEngine
+import com.xiaomi.settings.gamespace.GameLobbyActivity
 import com.xiaomi.settings.gamespace.GameSpaceService
 import com.xiaomi.settings.gamespace.GameSpaceSettings
 import com.xiaomi.settings.touch.HighTouchPolling
@@ -58,13 +59,22 @@ class HubGameSpaceActivity : HubPageActivity() {
         bindOption(R.id.row_gs_heads_up, R.id.toggle_gs_heads_up, GameSpaceSettings.KEY_NO_HEADS_UP)
         bindOption(R.id.row_gs_brightness, R.id.toggle_gs_brightness,
             GameSpaceSettings.KEY_LOCK_BRIGHTNESS)
+        bindOption(R.id.row_gs_calls, R.id.toggle_gs_calls, GameSpaceSettings.KEY_REJECT_CALLS)
         if (!HighTouchPolling.isSupported()) {
             findViewById<View>(R.id.row_gs_touch).visibility = View.GONE
         }
 
-        bindThermal(R.id.opt_th_keep, GameSpaceSettings.THERMAL_KEEP)
-        bindThermal(R.id.opt_th_game, GameSpaceSettings.THERMAL_GAME)
-        bindThermal(R.id.opt_th_perf, GameSpaceSettings.THERMAL_PERFORMANCE)
+        // Performance mode: Eco / Balance / Extreme set the thermal profile and the
+        // FPS Engine priority together, the same as the in-game panel and the lobby.
+        PROFILES.forEach { (id, profile) ->
+            val card = findViewById<View>(id)
+            card.setOnClickListener { GameSpaceSettings.setProfile(this, profile) }
+            addPressFeedback(card)
+        }
+        findViewById<View>(R.id.gs_open_lobby).apply {
+            setOnClickListener { startActivity(Intent(this@HubGameSpaceActivity, GameLobbyActivity::class.java)) }
+            addPressFeedback(this)
+        }
 
         // In-game panel
         bindOption(R.id.row_gs_panel, R.id.toggle_gs_panel, GameSpaceSettings.KEY_PANEL)
@@ -84,11 +94,10 @@ class HubGameSpaceActivity : HubPageActivity() {
 
         // Hanita FPS Engine
         ENGINE_MODES.forEach { (id, mode) -> bindChoice(id, GameSpaceSettings.KEY_ENGINE_MODE, mode) }
-        ENGINE_PRIORITIES.forEach { (id, p) -> bindChoice(id, GameSpaceSettings.KEY_ENGINE_PRIORITY, p) }
         if (!FpsEngine.isAvailable()) {
             // Not the Hanita kernel: show it, but it cannot be used.
             findViewById<TextView>(R.id.gs_engine_body).setText(R.string.hub_gs_engine_missing)
-            (ENGINE_MODES.keys + ENGINE_PRIORITIES.keys).forEach { id ->
+            ENGINE_MODES.keys.forEach { id ->
                 findViewById<View>(id).apply { isEnabled = false; isClickable = false }
             }
             findViewById<View>(R.id.gs_engine_options).alpha = 0.4f
@@ -131,25 +140,17 @@ class HubGameSpaceActivity : HubPageActivity() {
         addPressFeedback(row)
     }
 
-    private fun bindThermal(id: Int, value: Int) {
-        findViewById<View>(id).setOnClickListener {
-            prefs.edit().putInt(GameSpaceSettings.KEY_THERMAL, value).apply()
-        }
-    }
-
     private fun refresh() {
         val enabled = GameSpaceSettings.isEnabled(this)
         masterToggle.setChecked(enabled, animate = true)
-        masterState.text = GameSpaceSettings.summary(this)
+        findViewById<TextView>(R.id.gs_master_title).setText(if (enabled) R.string.gs4_active else R.string.gs4_off)
+        masterState.text = heroSummary()
 
         optionToggles.forEach { (key, toggle) ->
             toggle.setChecked(GameSpaceSettings.option(this, key), animate = true)
         }
-        val thermal = GameSpaceSettings.thermal(this)
-        findViewById<View>(R.id.opt_th_keep).isSelected = thermal == GameSpaceSettings.THERMAL_KEEP
-        findViewById<View>(R.id.opt_th_game).isSelected = thermal == GameSpaceSettings.THERMAL_GAME
-        findViewById<View>(R.id.opt_th_perf).isSelected =
-            thermal == GameSpaceSettings.THERMAL_PERFORMANCE
+        val profile = GameSpaceSettings.profile(this)
+        PROFILES.forEach { (id, p) -> findViewById<View>(id).isSelected = p == profile }
         findViewById<View>(R.id.gs_options).alpha = if (enabled) 1f else 0.55f
 
         val opacity = GameSpaceSettings.opacity(this)
@@ -165,10 +166,6 @@ class HubGameSpaceActivity : HubPageActivity() {
 
         val engineMode = GameSpaceSettings.engineMode(this)
         ENGINE_MODES.forEach { (id, mode) -> findViewById<View>(id).isSelected = mode == engineMode }
-        val priority = GameSpaceSettings.enginePriority(this)
-        ENGINE_PRIORITIES.forEach { (id, p) -> findViewById<View>(id).isSelected = p == priority }
-        findViewById<View>(R.id.gs_engine_priority).alpha =
-            if (engineMode == FpsEngine.MODE_OFF) 0.4f else 1f
 
         refreshGames()
         refreshLastSession()
@@ -253,6 +250,25 @@ class HubGameSpaceActivity : HubPageActivity() {
         engineLine.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    /** "4 games · Profile Balance · FPS Engine Auto" */
+    private fun heroSummary(): String {
+        val count = GameSpaceSettings.games(this).size
+        val games = if (count == 0) getString(R.string.hub_gs_no_games)
+                    else resources.getQuantityString(R.plurals.hub_gs_games_count, count, count)
+        val profile = getString(when (GameSpaceSettings.profile(this)) {
+            GameSpaceSettings.PROFILE_ECO -> R.string.hub_ov2_p_eco
+            GameSpaceSettings.PROFILE_EXTREME -> R.string.hub_ov2_p_extreme
+            else -> R.string.hub_ov2_p_balance
+        })
+        val mode = GameSpaceSettings.engineMode(this)
+        val engine = when {
+            !FpsEngine.isAvailable() || mode == FpsEngine.MODE_OFF -> getString(R.string.gs4_engine_short_off)
+            mode == FpsEngine.MODE_AUTO -> getString(R.string.gs4_engine_short, getString(R.string.hub_gs_engine_auto))
+            else -> getString(R.string.gs4_engine_short, "$mode FPS")
+        }
+        return getString(R.string.gs4_summary, games, profile, engine)
+    }
+
     private fun openPicker() {
         startActivity(Intent(this, GamePickerActivity::class.java))
     }
@@ -266,10 +282,10 @@ class HubGameSpaceActivity : HubPageActivity() {
             R.id.opt_eng_90 to 90,
             R.id.opt_eng_120 to 120,
         )
-        val ENGINE_PRIORITIES = linkedMapOf(
-            R.id.opt_eng_temp to FpsEngine.PRIORITY_TEMPERATURE,
-            R.id.opt_eng_balance to FpsEngine.PRIORITY_BALANCE,
-            R.id.opt_eng_smooth to FpsEngine.PRIORITY_SMOOTH,
+        val PROFILES = linkedMapOf(
+            R.id.gs_profile_eco to GameSpaceSettings.PROFILE_ECO,
+            R.id.gs_profile_balance to GameSpaceSettings.PROFILE_BALANCE,
+            R.id.gs_profile_extreme to GameSpaceSettings.PROFILE_EXTREME,
         )
     }
 }

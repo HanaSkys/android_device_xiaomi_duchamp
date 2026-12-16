@@ -28,36 +28,46 @@
 
         <TextView style="@style/HubPageSubtitle" android:text="@string/hub_gs_subtitle" />
 
+        <!-- Hero: on/off with what is set, in the sakura gradient (same in light and dark) -->
         <LinearLayout
             android:id="@+id/card_gs_master"
-            style="@style/HubCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_gs_hero"
+            android:clickable="true"
+            android:elevation="6dp"
+            android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView style="@style/HubIcon" android:src="@drawable/ic_hub_game" />
+            android:orientation="horizontal"
+            android:outlineAmbientShadowColor="@color/hub_ov_accent"
+            android:outlineSpotShadowColor="@color/hub_ov_accent"
+            android:padding="18dp">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
                 android:layout_marginEnd="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/HubCardTitle"
+                    android:id="@+id/gs_master_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/hub_cat_game" />
+                    android:fontFamily="@font/hanita_orbitron"
+                    android:fontVariationSettings="\'wght\' 800"
+                    android:letterSpacing="0.08"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/gs_master_state"
-                    style="@style/HubCardBody"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp" />
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="@font/hanita_rajdhani"
+                    android:textColor="#FFFFE3EC"
+                    android:textSize="15sp" />
             </LinearLayout>
 
             <com.xiaomi.settings.hub.SakuraToggle
@@ -66,6 +76,27 @@
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/hub_cat_game" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/gs_open_lobby"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_gs_lobby_button"
+            android:clickable="true"
+            android:drawablePadding="10dp"
+            android:drawableStart="@drawable/ic_gs_tile"
+            android:drawableTint="@color/hub_accent"
+            android:focusable="true"
+            android:fontFamily="@font/hanita_orbitron"
+            android:fontVariationSettings="\'wght\' 700"
+            android:gravity="center"
+            android:letterSpacing="0.12"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/gs4_open_lobby"
+            android:textColor="@color/hub_accent"
+            android:textSize="14sp" />
 
         <!-- Everything below fades while Game Space is off -->
         <LinearLayout
@@ -90,6 +121,104 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal" />
             </HorizontalScrollView>
+
+            <TextView style="@style/HubSection" android:text="@string/gs4_section_mode" />
+
+            <LinearLayout
+                android:id="@+id/gs_profile_eco"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_gs_profile"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/hanita_orbitron"
+                    android:fontVariationSettings="\'wght\' 800"
+                    android:letterSpacing="0.08"
+                    android:text="@string/hub_ov2_p_eco"
+                    android:textAllCaps="true"
+                    android:textColor="@color/hub_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    style="@style/HubCardBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/gs4_eco_desc" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/gs_profile_balance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_gs_profile"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/hanita_orbitron"
+                    android:fontVariationSettings="\'wght\' 800"
+                    android:letterSpacing="0.08"
+                    android:text="@string/hub_ov2_p_balance"
+                    android:textAllCaps="true"
+                    android:textColor="@color/hub_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    style="@style/HubCardBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/gs4_balance_desc" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/gs_profile_extreme"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_gs_profile"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/hanita_orbitron"
+                    android:fontVariationSettings="\'wght\' 800"
+                    android:letterSpacing="0.08"
+                    android:text="@string/hub_ov2_p_extreme"
+                    android:textAllCaps="true"
+                    android:textColor="@color/hub_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    style="@style/HubCardBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/gs4_extreme_desc" />
+            </LinearLayout>
 
             <TextView style="@style/HubSection" android:text="@string/hub_gs_section_auto" />
 
@@ -266,70 +395,46 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/row_gs_calls"
                 style="@style/HubCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:clickable="false"
-                android:focusable="false"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="16dp"
+                android:paddingBottom="16dp">
+
+                <ImageView style="@style/HubIcon" android:src="@drawable/ic_ov_call_off" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <ImageView style="@style/HubIcon" android:src="@drawable/ic_hub_thermal" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        style="@style/HubCardTitle"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:text="@string/gs4_calls_title"
+                        android:textSize="16sp" />
 
-                        <TextView
-                            style="@style/HubCardTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/hub_gs_thermal_title"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            style="@style/HubCardBody"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/hub_gs_thermal_body" />
-                    </LinearLayout>
+                    <TextView
+                        style="@style/HubCardBody"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/gs4_calls_body" />
                 </LinearLayout>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <com.xiaomi.settings.hub.SakuraToggle
+                    android:id="@+id/toggle_gs_calls"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/opt_th_keep"
-                        style="@style/HubOption"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/hub_gs_th_keep" />
-
-                    <TextView
-                        android:id="@+id/opt_th_game"
-                        style="@style/HubOption"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/hub_gs_th_game" />
-
-                    <TextView
-                        android:id="@+id/opt_th_perf"
-                        style="@style/HubOption"
-                        android:layout_marginStart="4dp"
-                        android:text="@string/hub_gs_th_perf" />
-                </LinearLayout>
+                    android:contentDescription="@string/gs4_calls_title" />
             </LinearLayout>
 
             <TextView style="@style/HubSection" android:text="@string/hub_gs_section_engine" />
@@ -440,46 +545,6 @@
                         android:text="120" />
                 </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/gs_engine_priority"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                <TextView
-                    style="@style/HubCardBody"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/hub_gs_engine_priority" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/opt_eng_temp"
-                        style="@style/HubOption"
-                        android:layout_marginStart="0dp"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/hub_gs_engine_temp" />
-                    <TextView
-                        android:id="@+id/opt_eng_balance"
-                        style="@style/HubOption"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/hub_gs_engine_balance" />
-                    <TextView
-                        android:id="@+id/opt_eng_smooth"
-                        style="@style/HubOption"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="0dp"
-                        android:text="@string/hub_gs_engine_smooth" />
-                </LinearLayout>
-
-                </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
