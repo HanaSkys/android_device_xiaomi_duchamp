@@ -22,5 +22,4 @@
     <string name="gs5_stability">estabilidad</string>
     <string name="gs5_edit_games">Agregar o quitar juegos</string>
     <string name="gs5_kernel">Kernel Hanita</string>
-    <string name="gs5_last_title">Última partida · %1$s</string>
 </resources>

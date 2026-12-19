@@ -253,8 +253,9 @@ class HanitaHubActivity : HubPageActivity() {
         setQuick(quickTouch, touch)
 
         // Category summaries
+        // The big number is the health, so the line under it names it and adds the charge mode.
         val battery = buildList {
-            soh?.let { add(getString(R.string.hub_cat_health, it)) }
+            if (soh != null) add(getString(R.string.hub_stat_health))
             when {
                 c.bypassActive -> add(getString(R.string.hub_cat_bypass))
                 c.limitActive -> add(getString(R.string.hub_cat_limit, c.limit))
@@ -275,7 +276,10 @@ class HanitaHubActivity : HubPageActivity() {
         catPerformance.text = PerformanceTuning.zram().uppercase()
 
         findViewById<TextView>(R.id.cat_game_big).text = GameSpaceSettings.games(this).size.toString()
-        catGame.text = GameSpaceSettings.summary(this)
+        // The big number is the game count: the line under it says on/off and the mode.
+        catGame.text = if (GameSpaceSettings.isEnabled(this)) {
+            getString(R.string.hub_on) + SEPARATOR + statProfile.text
+        } else getString(R.string.hub_off)
 
         showTip(pickTip(b, c, touch), b)
     }

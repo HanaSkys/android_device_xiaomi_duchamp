@@ -293,8 +293,7 @@ class HubGameSpaceActivity : HubPageActivity() {
             if (fps > 0) fps.toString() else getString(R.string.hub_health_unknown)
 
         findViewById<ImageView>(R.id.gs_last_icon).setImageDrawable(info.loadIcon(packageManager))
-        findViewById<TextView>(R.id.gs_last_name).text =
-            getString(R.string.gs5_last_title, info.loadLabel(packageManager))
+        findViewById<TextView>(R.id.gs_last_name).text = info.loadLabel(packageManager)
         findViewById<TextView>(R.id.gs_last_when).text = DateUtils.getRelativeTimeSpanString(
             end, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         findViewById<TextView>(R.id.gs_last_duration).text =

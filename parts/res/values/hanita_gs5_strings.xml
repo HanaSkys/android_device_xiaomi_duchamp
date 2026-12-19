@@ -23,6 +23,5 @@
     <string name="gs5_stability">stability</string>
     <string name="gs5_edit_games">Add or remove games</string>
     <string name="gs5_kernel">Hanita kernel</string>
-    <string name="gs5_last_title">Last game · %1$s</string>
     <string name="gs5_fps" translatable="false">%1$d FPS</string>
 </resources>
