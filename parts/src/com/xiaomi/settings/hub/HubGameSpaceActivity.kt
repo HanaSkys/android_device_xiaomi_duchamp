@@ -8,7 +8,6 @@ package com.xiaomi.settings.hub
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -22,16 +21,25 @@ import com.xiaomi.settings.gamespace.FpsEngine
 import com.xiaomi.settings.gamespace.GameLobbyActivity
 import com.xiaomi.settings.gamespace.GameSpaceService
 import com.xiaomi.settings.gamespace.GameSpaceSettings
+import com.xiaomi.settings.gamespace.SessionHistory
 import com.xiaomi.settings.touch.HighTouchPolling
 
-/** Hanita Mods > Game Space: games and what happens while one is open. */
+/**
+ * Hanita Mods > Game Space, in four tabs so nothing is buried in one long list:
+ *  - Home: open the lobby, pick a mode, the "when a game opens" chips, last game
+ *  - Games: this week's numbers and each game with its last session
+ *  - Performance: the FPS Engine and what each mode does
+ *  - Panel: in-game panel, mini monitor, opacity, position and size
+ */
 class HubGameSpaceActivity : HubPageActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var masterToggle: SakuraToggle
     private lateinit var masterState: TextView
-    private lateinit var gamesRow: LinearLayout
     private val optionToggles = mutableMapOf<String, SakuraToggle>()
+    private val chips = mutableMapOf<String, View>()
+    private var tab = TAB_HOME
+    private var sessions = emptyList<SessionHistory.Session>()
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         handler.post { refresh() }
@@ -44,7 +52,8 @@ class HubGameSpaceActivity : HubPageActivity() {
 
         masterToggle = findViewById(R.id.toggle_gs)
         masterState = findViewById(R.id.gs_master_state)
-        gamesRow = findViewById(R.id.gs_games)
+        tab = savedInstanceState?.getInt(STATE_TAB, TAB_HOME) ?: TAB_HOME
+        TABS.forEachIndexed { i, id -> findViewById<View>(id).setOnClickListener { showTab(i) } }
 
         masterToggle.onUserToggle = { on ->
             prefs.edit().putBoolean(GameSpaceSettings.KEY_ENABLED, on).apply()
@@ -54,19 +63,20 @@ class HubGameSpaceActivity : HubPageActivity() {
         master.setOnClickListener { masterToggle.toggleByUser() }
         addPressFeedback(master)
 
-        bindOption(R.id.row_gs_bypass, R.id.toggle_gs_bypass, GameSpaceSettings.KEY_AUTO_BYPASS)
-        bindOption(R.id.row_gs_touch, R.id.toggle_gs_touch, GameSpaceSettings.KEY_AUTO_TOUCH)
-        bindOption(R.id.row_gs_heads_up, R.id.toggle_gs_heads_up, GameSpaceSettings.KEY_NO_HEADS_UP)
-        bindOption(R.id.row_gs_brightness, R.id.toggle_gs_brightness,
-            GameSpaceSettings.KEY_LOCK_BRIGHTNESS)
-        bindOption(R.id.row_gs_calls, R.id.toggle_gs_calls, GameSpaceSettings.KEY_REJECT_CALLS)
+        // "When a game opens": one chip per option, lit while on.
+        CHIPS.forEach { (id, key) -> bindChip(id, key) }
         if (!HighTouchPolling.isSupported()) {
-            findViewById<View>(R.id.row_gs_touch).visibility = View.GONE
+            // Keep the grid even: the chip stays but cannot be used.
+            findViewById<View>(R.id.chip_gs_touch).apply { isEnabled = false; alpha = 0.4f }
+        }
+        findViewById<View>(R.id.gs_edit_games).apply {
+            setOnClickListener { openPicker() }
+            addPressFeedback(this)
         }
 
         // Performance mode: Eco / Balance / Extreme set the thermal profile and the
         // FPS Engine priority together, the same as the in-game panel and the lobby.
-        PROFILES.forEach { (id, profile) ->
+        (PROFILES + QUICK_PROFILES).forEach { (id, profile) ->
             val card = findViewById<View>(id)
             card.setOnClickListener { GameSpaceSettings.setProfile(this, profile) }
             addPressFeedback(card)
@@ -123,7 +133,39 @@ class HubGameSpaceActivity : HubPageActivity() {
     override fun onResume() {
         super.onResume()
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        showTab(tab)
         refresh()
+        // Session history is a small file, still read off the main thread.
+        Thread({
+            val all = SessionHistory.all(this)
+            handler.post {
+                if (isDestroyed) return@post
+                sessions = all
+                refreshGames()
+            }
+        }, "HanitaGsLoad").start()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, tab)
+    }
+
+    private fun showTab(index: Int) {
+        tab = index
+        TABS.forEachIndexed { i, id -> findViewById<View>(id).isSelected = i == index }
+        PAGES.forEachIndexed { i, id ->
+            findViewById<View>(id).visibility = if (i == index) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun bindChip(id: Int, key: String) {
+        val chip = findViewById<View>(id)
+        chip.setOnClickListener {
+            prefs.edit().putBoolean(key, !GameSpaceSettings.option(this, key)).apply()
+        }
+        addPressFeedback(chip)
+        chips[key] = chip
     }
 
     override fun onPause() {
@@ -149,8 +191,13 @@ class HubGameSpaceActivity : HubPageActivity() {
         optionToggles.forEach { (key, toggle) ->
             toggle.setChecked(GameSpaceSettings.option(this, key), animate = true)
         }
+        chips.forEach { (key, chip) ->
+            val on = GameSpaceSettings.option(this, key)
+            chip.isSelected = on
+            chip.stateDescription = getString(if (on) R.string.hub_on else R.string.hub_off)
+        }
         val profile = GameSpaceSettings.profile(this)
-        PROFILES.forEach { (id, p) -> findViewById<View>(id).isSelected = p == profile }
+        (PROFILES + QUICK_PROFILES).forEach { (id, p) -> findViewById<View>(id).isSelected = p == profile }
         findViewById<View>(R.id.gs_options).alpha = if (enabled) 1f else 0.55f
 
         val opacity = GameSpaceSettings.opacity(this)
@@ -171,34 +218,55 @@ class HubGameSpaceActivity : HubPageActivity() {
         refreshLastSession()
     }
 
+    /** Games tab: this week's numbers and each game with its last session. */
     private fun refreshGames() {
-        gamesRow.removeAllViews()
+        val weekAgo = System.currentTimeMillis() - WEEK_MS
+        val week = sessions.filter { it.start >= weekAgo }
+        val minutes = (week.sumOf { it.durationMs } / 60_000L).toInt()
+        findViewById<TextView>(R.id.gs_week_time).text =
+            if (minutes >= 60) getString(R.string.lobby_h_min, minutes / 60, minutes % 60)
+            else getString(R.string.lobby_min, minutes)
+        findViewById<TextView>(R.id.gs_week_sessions).text = week.size.toString()
+        val timed = week.filter { it.stablePercent >= 0 && it.durationMs > 0 }
+        val time = timed.sumOf { it.durationMs }
+        val stable = if (time > 0) (timed.sumOf { it.stablePercent.toLong() * it.durationMs } / time).toInt() else -1
+        findViewById<TextView>(R.id.gs_week_stable).apply {
+            text = if (stable >= 0) getString(R.string.lobby_percent, stable) else getString(R.string.lobby_dash)
+            setTextColor(getColor(when {
+                stable < 0 -> R.color.hub_text
+                stable >= 80 -> R.color.hub_good
+                stable >= 50 -> R.color.hub_fair
+                else -> R.color.hub_poor
+            }))
+        }
+
+        val totals = SessionHistory.totalsByGame(sessions)
+        val list = findViewById<LinearLayout>(R.id.gs_game_list)
+        list.removeAllViews()
         val inflater = LayoutInflater.from(this)
         val pm = packageManager
         GameSpaceSettings.games(this)
             .mapNotNull { pkg ->
                 try { pm.getApplicationInfo(pkg, 0) } catch (e: PackageManager.NameNotFoundException) { null }
             }
-            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+            .sortedWith(compareByDescending<android.content.pm.ApplicationInfo> { totals[it.packageName]?.lastPlayed ?: 0L }
+                .thenBy { it.loadLabel(pm).toString().lowercase() })
             .forEach { info ->
-                val tile = inflater.inflate(R.layout.hanita_game_tile, gamesRow, false)
-                tile.findViewById<ImageView>(R.id.tile_icon).setImageDrawable(info.loadIcon(pm))
-                tile.findViewById<TextView>(R.id.tile_label).text = info.loadLabel(pm)
-                tile.setOnClickListener { openPicker() }
-                gamesRow.addView(tile)
+                val row = inflater.inflate(R.layout.hanita_gs_game_row, list, false)
+                row.findViewById<ImageView>(R.id.gs_row_icon).setImageDrawable(info.loadIcon(pm))
+                row.findViewById<TextView>(R.id.gs_row_name).text = info.loadLabel(pm)
+                val t = totals[info.packageName]
+                row.findViewById<TextView>(R.id.gs_row_last).text = t?.let {
+                    val played = (it.playedMs / 60_000L).toInt()
+                    DateUtils.getRelativeTimeSpanString(it.lastPlayed, System.currentTimeMillis(),
+                        DateUtils.DAY_IN_MILLIS).toString() + " · " +
+                        if (played >= 60) getString(R.string.lobby_h_min, played / 60, played % 60)
+                        else getString(R.string.lobby_min, played)
+                } ?: getString(R.string.lobby_never)
+                row.findViewById<TextView>(R.id.gs_row_fps).text =
+                    t?.avgFps?.takeIf { it > 0 }?.let { getString(R.string.gs5_fps, it) } ?: getString(R.string.lobby_dash)
+                list.addView(row)
             }
-
-        val add = inflater.inflate(R.layout.hanita_game_tile, gamesRow, false)
-        add.findViewById<ImageView>(R.id.tile_icon).apply {
-            setImageResource(R.drawable.ic_hub_add)
-            setBackgroundResource(R.drawable.bg_hub_add_tile)
-            val pad = (16 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
-            imageTintList = ColorStateList.valueOf(getColor(R.color.hub_accent))
-        }
-        add.findViewById<TextView>(R.id.tile_label).setText(R.string.hub_gs_add)
-        add.setOnClickListener { openPicker() }
-        gamesRow.addView(add)
     }
 
     private fun refreshLastSession() {
@@ -225,7 +293,8 @@ class HubGameSpaceActivity : HubPageActivity() {
             if (fps > 0) fps.toString() else getString(R.string.hub_health_unknown)
 
         findViewById<ImageView>(R.id.gs_last_icon).setImageDrawable(info.loadIcon(packageManager))
-        findViewById<TextView>(R.id.gs_last_name).text = info.loadLabel(packageManager)
+        findViewById<TextView>(R.id.gs_last_name).text =
+            getString(R.string.gs5_last_title, info.loadLabel(packageManager))
         findViewById<TextView>(R.id.gs_last_when).text = DateUtils.getRelativeTimeSpanString(
             end, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         findViewById<TextView>(R.id.gs_last_duration).text =
@@ -281,6 +350,24 @@ class HubGameSpaceActivity : HubPageActivity() {
             R.id.opt_eng_60 to 60,
             R.id.opt_eng_90 to 90,
             R.id.opt_eng_120 to 120,
+        )
+        const val TAB_HOME = 0
+        const val STATE_TAB = "tab"
+        const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
+        val TABS = listOf(R.id.gs_tab_home, R.id.gs_tab_games, R.id.gs_tab_perf, R.id.gs_tab_panel)
+        val PAGES = listOf(R.id.gs_page_home, R.id.gs_page_games, R.id.gs_page_perf, R.id.gs_page_panel)
+        val CHIPS = linkedMapOf(
+            R.id.chip_gs_bypass to GameSpaceSettings.KEY_AUTO_BYPASS,
+            R.id.chip_gs_touch to GameSpaceSettings.KEY_AUTO_TOUCH,
+            R.id.chip_gs_quiet to GameSpaceSettings.KEY_NO_HEADS_UP,
+            R.id.chip_gs_bright to GameSpaceSettings.KEY_LOCK_BRIGHTNESS,
+            R.id.chip_gs_calls to GameSpaceSettings.KEY_REJECT_CALLS,
+            R.id.chip_gs_mini to GameSpaceSettings.KEY_MINI,
+        )
+        val QUICK_PROFILES = linkedMapOf(
+            R.id.gs_quick_eco to GameSpaceSettings.PROFILE_ECO,
+            R.id.gs_quick_balance to GameSpaceSettings.PROFILE_BALANCE,
+            R.id.gs_quick_extreme to GameSpaceSettings.PROFILE_EXTREME,
         )
         val PROFILES = linkedMapOf(
             R.id.gs_profile_eco to GameSpaceSettings.PROFILE_ECO,

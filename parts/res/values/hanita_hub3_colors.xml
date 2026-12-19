@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Hanita Mods home 3: light theme (values-night has the dark ones) -->
+<resources>
+    <color name="hub3_hero_glow">#FFFFC2D6</color>
+    <color name="hub3_hero_mid">#FFFFE3EC</color>
+    <color name="hub3_tip_bg">#FFFFF0F5</color>
+    <color name="hub3_tip_stroke">#FFF3B8CC</color>
+    <color name="hub3_cat_battery">#FFC2255C</color>
+    <color name="hub3_cat_display">#FFC4561F</color>
+    <color name="hub3_cat_performance">#FF6B4FC8</color>
+    <color name="hub3_cat_game">#FF1F7FA8</color>
+    <color name="hub3_on_accent">#FFFFFFFF</color>
+</resources>

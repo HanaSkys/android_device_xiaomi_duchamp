@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="gs5_tab_home">Home</string>
+    <string name="gs5_tab_games">Games</string>
+    <string name="gs5_tab_perf">Performance</string>
+    <string name="gs5_tab_panel" translatable="false">Panel</string>
+    <string name="gs5_open_lobby">Open Game Lobby</string>
+    <string name="gs5_how">How do you want to play?</string>
+    <string name="gs5_eco_hint">Cool, longer battery</string>
+    <string name="gs5_balance_hint">Recommended</string>
+    <string name="gs5_extreme_hint">Full CPU</string>
+    <string name="gs5_chip_quiet">No pop-ups</string>
+    <string name="gs5_chip_bright">Lock brightness</string>
+    <string name="gs5_chip_calls">Reject calls</string>
+    <string name="gs5_chip_mini">Mini monitor</string>
+    <string name="gs5_modes">What each mode does</string>
+    <string name="gs5_this_week">this week</string>
+    <string name="gs5_sessions">sessions</string>
+    <string name="gs5_stability">stability</string>
+    <string name="gs5_edit_games">Add or remove games</string>
+    <string name="gs5_kernel">Hanita kernel</string>
+    <string name="gs5_last_title">Last game · %1$s</string>
+    <string name="gs5_fps" translatable="false">%1$d FPS</string>
+</resources>

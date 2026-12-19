@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="hub3_temperature">Temperatura</string>
+    <string name="hub3_profile">Perfil</string>
+    <string name="hub3_network">Red</string>
+    <string name="hub3_quick_smart_short">Carga int.</string>
+    <string name="hub3_active">Activo</string>
+    <string name="hub3_inactive">Apagado</string>
+    <string name="hub3_tip_dismiss">Ocultar este consejo</string>
+    <string name="hub3_tip_smart_title">Consejo: activa Carga inteligente</string>
+    <string name="hub3_tip_smart_body">Cuida el %1$d %% de salud de tu batería por las noches</string>
+    <string name="hub3_tip_smart_body_plain">Cuida tu batería por las noches</string>
+    <string name="hub3_tip_hot_title">Tu teléfono está caliente (%1$.0f °C)</string>
+    <string name="hub3_tip_hot_body">Desconéctalo o juega en el modo Eco del Game Space</string>
+    <string name="hub3_tip_gs_title">El Game Space está apagado</string>
+    <string name="hub3_tip_gs_body">Actívalo para tener el FPS Engine y el panel en juego</string>
+    <string name="hub3_tip_touch_title">Prueba Touch+</string>
+    <string name="hub3_tip_touch_body">Respuesta táctil más rápida para tus juegos</string>
+</resources>

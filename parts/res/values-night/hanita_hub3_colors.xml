@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <color name="hub3_hero_glow">#FF5A1D3A</color>
+    <color name="hub3_hero_mid">#FF2A1220</color>
+    <color name="hub3_tip_bg">#FF2A1521</color>
+    <color name="hub3_tip_stroke">#FF5A2A41</color>
+    <color name="hub3_cat_battery">#FFFF8FB8</color>
+    <color name="hub3_cat_display">#FFFFB38F</color>
+    <color name="hub3_cat_performance">#FFB9A2FF</color>
+    <color name="hub3_cat_game">#FF8FD8FF</color>
+    <color name="hub3_on_accent">#FF3D0F24</color>
+</resources>

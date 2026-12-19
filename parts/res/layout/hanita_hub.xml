@@ -3,6 +3,7 @@
      SPDX-FileCopyrightText: 2026 HanaSkys
      SPDX-License-Identifier: Apache-2.0
 -->
+<!-- Hanita Mods home: battery ring with live state, a tip, quick toggles, categories -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hub_scroll"
     android:layout_width="match_parent"
@@ -22,184 +23,280 @@
         android:paddingEnd="16dp"
         android:paddingBottom="24dp">
 
-        <ImageButton
-            android:id="@+id/hub_back"
-            style="@style/HubBack"
-            android:layout_marginBottom="12dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <!-- Hero with live stats -->
+            <ImageButton android:id="@+id/hub_back" style="@style/HubBack" android:layout_marginTop="0dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/hub3_title"
+                android:textColor="@color/hub_text"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_hanita_sakura"
+                android:tint="@color/hub_accent" />
+
+            <Space android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/hub_eyebrow"
+                android:textColor="@color/hub_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Hero: battery ring and the phone's state -->
         <FrameLayout
             android:id="@+id/hub_hero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_hub_hero">
+            android:background="@drawable/bg_hub3_hero"
+            android:clipToOutline="true">
 
             <com.xiaomi.settings.hub.SakuraPetalsView
                 android:id="@+id/hub_petals"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:alpha="0.6"
                 android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="22dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.1"
-                    android:text="@string/hub_eyebrow"
-                    android:textAllCaps="true"
-                    android:textColor="@color/hub_hero_text_secondary"
-                    android:textSize="11sp" />
+                <FrameLayout
+                    android:id="@+id/hub_ring_box"
+                    android:layout_width="112dp"
+                    android:layout_height="112dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:accessibilityHeading="true"
-                    android:fontFamily="sans-serif"
-                    android:letterSpacing="-0.02"
-                    android:text="@string/hub_title"
-                    android:textColor="@color/hub_hero_text"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
+                    <com.xiaomi.settings.hub.HubRingView
+                        android:id="@+id/hub_ring"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no" />
 
                     <LinearLayout
-                        style="@style/HubHeroStat"
-                        android:layout_marginStart="0dp">
-                        <TextView android:id="@+id/stat_battery" style="@style/HubHeroStatValue" />
-                        <TextView android:id="@+id/stat_battery_label" style="@style/HubHeroStatLabel" />
-                    </LinearLayout>
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
 
-                    <LinearLayout style="@style/HubHeroStat">
-                        <TextView android:id="@+id/stat_health" style="@style/HubHeroStatValue" />
-                        <TextView style="@style/HubHeroStatLabel" android:text="@string/hub_stat_health" />
-                    </LinearLayout>
+                        <TextView
+                            android:id="@+id/stat_battery"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/hub_text"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
 
-                    <LinearLayout style="@style/HubHeroStat">
-                        <TextView android:id="@+id/stat_temp" style="@style/HubHeroStatValue" />
-                        <TextView style="@style/HubHeroStatLabel" android:text="@string/hub_stat_temp" />
+                        <TextView
+                            android:id="@+id/stat_battery_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:textColor="@color/hub_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout style="@style/Hub3HeroRow">
+                        <TextView style="@style/Hub3HeroLabel" android:text="@string/hub_stat_health" />
+                        <TextView android:id="@+id/stat_health" style="@style/Hub3HeroValue" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/Hub3HeroRow">
+                        <TextView style="@style/Hub3HeroLabel" android:text="@string/hub3_temperature" />
+                        <TextView android:id="@+id/stat_temp" style="@style/Hub3HeroValue" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/Hub3HeroRow">
+                        <TextView style="@style/Hub3HeroLabel" android:text="@string/hub3_profile" />
+                        <TextView android:id="@+id/stat_profile" style="@style/Hub3HeroValue"
+                            android:textColor="@color/hub_accent" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/Hub3HeroRow">
+                        <TextView style="@style/Hub3HeroLabel" android:text="@string/hub3_network" />
+                        <TextView android:id="@+id/stat_network" style="@style/Hub3HeroValue" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Quick toggles -->
-        <TextView
-            style="@style/HubSection"
-            android:layout_marginTop="24dp"
-            android:text="@string/hub_section_quick" />
-
+        <!-- One tip at a time, only when it applies; the X hides it for a week -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:clipChildren="false"
-            android:orientation="horizontal">
-
-            <LinearLayout android:id="@+id/quick_bypass" style="@style/HubQuick"
-                android:contentDescription="@string/hub_bypass_title">
-                <ImageView style="@style/HubQuickIcon" android:src="@drawable/ic_bh_bypass" />
-                <TextView style="@style/HubQuickLabel" android:text="@string/hub_quick_bypass" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/quick_touch" style="@style/HubQuick"
-                android:contentDescription="@string/hub_touch_title">
-                <ImageView style="@style/HubQuickIcon" android:src="@drawable/ic_hub_touch" />
-                <TextView style="@style/HubQuickLabel" android:text="@string/hub_quick_touch" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/quick_bbr" style="@style/HubQuick"
-                android:contentDescription="@string/hub_quick_bbr_description">
-                <ImageView style="@style/HubQuickIcon" android:src="@drawable/ic_hub_network" />
-                <TextView style="@style/HubQuickLabel" android:text="@string/hub_quick_bbr" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/quick_smart" style="@style/HubQuick"
-                android:contentDescription="@string/hub_smart_title">
-                <ImageView style="@style/HubQuickIcon" android:src="@drawable/ic_bh_smart_charging" />
-                <TextView style="@style/HubQuickLabel" android:text="@string/hub_quick_smart" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Categories -->
-        <TextView
-            style="@style/HubSection"
-            android:layout_marginTop="24dp"
-            android:text="@string/hub_section_categories" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:clipChildren="false"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/cat_battery"
-                style="@style/HubCategory"
-                android:layout_marginEnd="6dp">
-                <ImageView style="@style/HubCategoryIcon" android:src="@drawable/ic_hub_battery" />
-                <Space style="@style/HubCategorySpace" />
-                <TextView style="@style/HubCategoryTitle" android:text="@string/hub_section_battery" />
-                <TextView android:id="@+id/cat_battery_status" style="@style/HubCategoryStatus" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/cat_display"
-                style="@style/HubCategory"
-                android:layout_marginStart="6dp">
-                <ImageView style="@style/HubCategoryIcon" android:src="@drawable/ic_hub_display" />
-                <Space style="@style/HubCategorySpace" />
-                <TextView style="@style/HubCategoryTitle" android:text="@string/hub_section_touch" />
-                <TextView android:id="@+id/cat_display_status" style="@style/HubCategoryStatus" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
+            android:id="@+id/hub_tip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:background="@drawable/bg_hub3_tip"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/hub_tip_icon"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_hub3_icon"
+                android:importantForAccessibility="no"
+                android:padding="8dp"
+                android:tint="@color/hub_accent" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/hub_tip_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/hub_text"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/hub_tip_body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/hub_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/hub_tip_close"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/hub3_tip_dismiss"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_hub3_close"
+                android:tint="@color/hub_text_secondary" />
+        </LinearLayout>
+
+        <TextView style="@style/HubSection" android:layout_marginTop="20dp" android:text="@string/hub_section_quick" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:baselineAligned="false"
-            android:clipChildren="false"
             android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/cat_performance"
-                style="@style/HubCategory"
-                android:layout_marginEnd="6dp">
-                <ImageView style="@style/HubCategoryIcon" android:src="@drawable/ic_hub_speed" />
-                <Space style="@style/HubCategorySpace" />
-                <TextView style="@style/HubCategoryTitle" android:text="@string/hub_section_performance" />
-                <TextView android:id="@+id/cat_performance_status" style="@style/HubCategoryStatus" />
+            <LinearLayout android:id="@+id/quick_bypass" style="@style/Hub3Quick"
+                android:contentDescription="@string/hub_bypass_title">
+                <ImageView style="@style/Hub3QuickIcon" android:src="@drawable/ic_bh_bypass" />
+                <TextView style="@style/Hub3QuickLabel" android:text="@string/hub_quick_bypass" />
+                <TextView android:id="@+id/quick_bypass_state" style="@style/Hub3QuickState" />
             </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/cat_game"
-                style="@style/HubCategory"
-                android:layout_marginStart="6dp">
-                <ImageView style="@style/HubCategoryIcon" android:src="@drawable/ic_hub_game" />
-                <Space style="@style/HubCategorySpace" />
-                <TextView style="@style/HubCategoryTitle" android:text="@string/hub_cat_game" />
-                <TextView android:id="@+id/cat_game_status" style="@style/HubCategoryStatus" />
+            <LinearLayout android:id="@+id/quick_touch" style="@style/Hub3Quick" android:layout_marginStart="10dp"
+                android:contentDescription="@string/hub_touch_title">
+                <ImageView style="@style/Hub3QuickIcon" android:src="@drawable/ic_hub_touch" />
+                <TextView style="@style/Hub3QuickLabel" android:text="@string/hub_quick_touch" />
+                <TextView android:id="@+id/quick_touch_state" style="@style/Hub3QuickState" />
             </LinearLayout>
+            <LinearLayout android:id="@+id/quick_bbr" style="@style/Hub3Quick" android:layout_marginStart="10dp"
+                android:contentDescription="@string/hub_quick_bbr_description">
+                <ImageView style="@style/Hub3QuickIcon" android:src="@drawable/ic_hub_network" />
+                <TextView style="@style/Hub3QuickLabel" android:text="@string/hub_quick_bbr" />
+                <TextView android:id="@+id/quick_bbr_state" style="@style/Hub3QuickState" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/quick_smart" style="@style/Hub3Quick" android:layout_marginStart="10dp"
+                android:contentDescription="@string/hub_smart_title">
+                <ImageView style="@style/Hub3QuickIcon" android:src="@drawable/ic_bh_smart_charging" />
+                <TextView style="@style/Hub3QuickLabel" android:text="@string/hub3_quick_smart_short" />
+                <TextView android:id="@+id/quick_smart_state" style="@style/Hub3QuickState" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/HubSection" android:layout_marginTop="20dp" android:text="@string/hub_section_categories" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+            <FrameLayout android:id="@+id/cat_battery" style="@style/Hub3Cat">
+                <ImageView style="@style/Hub3CatPetal" android:tint="@color/hub3_cat_battery" />
+                <LinearLayout style="@style/Hub3CatBody">
+                    <ImageView style="@style/Hub3CatIcon" android:src="@drawable/ic_hub_battery" android:tint="@color/hub3_cat_battery" />
+                    <TextView android:id="@+id/cat_battery_big" style="@style/Hub3CatBig" />
+                    <TextView style="@style/Hub3CatTitle" android:text="@string/hub_section_battery" />
+                    <TextView android:id="@+id/cat_battery_status" style="@style/Hub3CatSub" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/cat_display" style="@style/Hub3Cat" android:layout_marginStart="10dp">
+                <ImageView style="@style/Hub3CatPetal" android:tint="@color/hub3_cat_display" />
+                <LinearLayout style="@style/Hub3CatBody">
+                    <ImageView style="@style/Hub3CatIcon" android:src="@drawable/ic_hub_display" android:tint="@color/hub3_cat_display" />
+                    <TextView android:id="@+id/cat_display_big" style="@style/Hub3CatBig" />
+                    <TextView style="@style/Hub3CatTitle" android:text="@string/hub_section_touch" />
+                    <TextView android:id="@+id/cat_display_status" style="@style/Hub3CatSub" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+            <FrameLayout android:id="@+id/cat_performance" style="@style/Hub3Cat">
+                <ImageView style="@style/Hub3CatPetal" android:tint="@color/hub3_cat_performance" />
+                <LinearLayout style="@style/Hub3CatBody">
+                    <ImageView style="@style/Hub3CatIcon" android:src="@drawable/ic_hub_speed" android:tint="@color/hub3_cat_performance" />
+                    <TextView android:id="@+id/cat_performance_big" style="@style/Hub3CatBig" />
+                    <TextView style="@style/Hub3CatTitle" android:text="@string/hub_section_performance" />
+                    <TextView android:id="@+id/cat_performance_status" style="@style/Hub3CatSub" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/cat_game" style="@style/Hub3Cat" android:layout_marginStart="10dp">
+                <ImageView style="@style/Hub3CatPetal" android:tint="@color/hub3_cat_game" />
+                <LinearLayout style="@style/Hub3CatBody">
+                    <ImageView style="@style/Hub3CatIcon" android:src="@drawable/ic_hub_game" android:tint="@color/hub3_cat_game" />
+                    <TextView android:id="@+id/cat_game_big" style="@style/Hub3CatBig" />
+                    <TextView style="@style/Hub3CatTitle" android:text="@string/hub_cat_game" />
+                    <TextView android:id="@+id/cat_game_status" style="@style/Hub3CatSub" />
+                </LinearLayout>
+            </FrameLayout>
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="24dp"
             android:gravity="center"
             android:text="@string/hub_footer"
             android:textColor="@color/hub_text_secondary"

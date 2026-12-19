@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 HanaSkys
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="hub3_title" translatable="false">Hanita Mods</string>
+    <string name="hub3_temperature">Temperature</string>
+    <string name="hub3_profile">Profile</string>
+    <string name="hub3_network">Network</string>
+    <string name="hub3_quick_smart_short">Smart charge</string>
+    <string name="hub3_active">On</string>
+    <string name="hub3_inactive">Off</string>
+    <string name="hub3_tip_dismiss">Hide this tip</string>
+    <string name="hub3_tip_smart_title">Tip: turn on Smart charging</string>
+    <string name="hub3_tip_smart_body">Looks after the %1$d%% health of your battery overnight</string>
+    <string name="hub3_tip_smart_body_plain">Looks after your battery overnight</string>
+    <string name="hub3_tip_hot_title">Your phone is warm (%1$.0f °C)</string>
+    <string name="hub3_tip_hot_body">Unplug it, or play in the Eco mode of Game Space</string>
+    <string name="hub3_tip_gs_title">Game Space is off</string>
+    <string name="hub3_tip_gs_body">Turn it on for the FPS Engine and the in-game panel</string>
+    <string name="hub3_tip_touch_title">Try Touch+</string>
+    <string name="hub3_tip_touch_body">Faster touch response for your games</string>
+</resources>
