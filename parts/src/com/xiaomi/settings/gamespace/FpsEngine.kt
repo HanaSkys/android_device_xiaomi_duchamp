@@ -48,6 +48,8 @@ class FpsEngine(
     private val pkg: String,
     private val mode: Int,
     priority: Int,
+    /** PID of the game's main process, for the render boost (null if not running). */
+    private val gamePid: () -> Int? = { null },
 ) {
     private class Cluster(val cpu: Int, val hwMaxKhz: Int, val freqs: List<Int>) {
         /** Ceiling for a level; 0 = no ceiling. */
@@ -76,6 +78,10 @@ class FpsEngine(
     private val maxLevel = MAX_LEVEL[priority] ?: MAX_LEVEL.getValue(PRIORITY_BALANCE)
     private val shortsToBackOff = if (priority == PRIORITY_SMOOTH) 1 else 2
     private val touchMs = TOUCH_MS[priority] ?: 0
+    private val renderPct = RENDER_PCT[priority] ?: 0
+    /** Process the kernel is boosting now (0 = none); re-sent if the game restarts. */
+    private var renderPid = 0
+    private var renderCheckAt = 0L
     private val maxSlack = MAX_SLACK[priority] ?: MAX_SLACK.getValue(PRIORITY_BALANCE)
     private val window = ArrayDeque<Int>()
     private val gpuWindow = ArrayDeque<Double>()
@@ -126,8 +132,10 @@ class FpsEngine(
         learnedMax = (prefs.getInt(learnedKey, maxLevel) + 1).coerceIn(0, maxLevel)
         lastChange = SystemClock.elapsedRealtime()
         val touch = pacerVersion() >= 2 && touchMs > 0 && writeOptional("touch $touchMs")
+        renderPid = 0
+        val render = applyRender()
         Log.i(TAG, "Started for $pkg: mode=$mode target=$target maxLevel=$learnedMax " +
-            "touch=${if (touch) "${touchMs}ms" else "off"}")
+            "touch=${if (touch) "${touchMs}ms" else "off"} render=${if (render) "$renderPct%" else "off"}")
         handler.post(tick)
         return true
     }
@@ -171,6 +179,8 @@ class FpsEngine(
             null
         } ?: return false
         if (pacerVersion() >= 2 && touchMs > 0) writeOptional("touch $touchMs")
+        renderPid = 0
+        applyRender()
         // The kernel forgot our ceilings when the device closed: put the current level back.
         val keep = level
         level = 0
@@ -196,6 +206,11 @@ class FpsEngine(
         override fun run() {
             if (dev == null) return
             readKpi()?.let { (fps, gpuBusy) -> step(fps, gpuBusy, readGpuIdx()) }
+            val now = SystemClock.elapsedRealtime()
+            if (renderPct > 0 && now >= renderCheckAt) {
+                renderCheckAt = now + RENDER_CHECK_MS
+                applyRender()
+            }
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -343,6 +358,17 @@ class FpsEngine(
         false
     }
 
+    /**
+     * Render boost (hanita_pacer v3): the kernel gives a uclamp floor to the game's
+     * heaviest threads. Sent again only when the game's process changes.
+     */
+    private fun applyRender(): Boolean {
+        if (renderPct <= 0 || pacerVersion() < 3) return false
+        val pid = gamePid() ?: return false
+        if (pid == renderPid) return true
+        return writeOptional("render $pid $renderPct").also { if (it) renderPid = pid }
+    }
+
     private fun setGpuFloor(idx: Int) {
         if (writeOptional("gpu $idx -1")) gpuFloor = idx
     }
@@ -382,6 +408,9 @@ class FpsEngine(
         private val RATIOS = doubleArrayOf(1.0, 0.90, 0.82, 0.75, 0.68, 0.62, 0.56, 0.50)
         private const val MIN_CEILING_KHZ = 1_000_000 // the kernel enforces it too
         /** Touch boost length per priority (needs hanita_pacer v2). */
+        /** uclamp.min for the game's heaviest threads; Android already gives the whole game 40%. */
+        private val RENDER_PCT = mapOf(PRIORITY_TEMPERATURE to 0, PRIORITY_BALANCE to 55, PRIORITY_SMOOTH to 70)
+        private const val RENDER_CHECK_MS = 10_000L
         private val TOUCH_MS = mapOf(PRIORITY_TEMPERATURE to 50, PRIORITY_BALANCE to 100, PRIORITY_SMOOTH to 150)
         private const val GPU_BUSY = 0.92       // GPU time per frame over the budget
         private const val GPU_TOP_IDX = 4       // OPP index counted as "top clock"

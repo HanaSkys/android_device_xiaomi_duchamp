@@ -560,7 +560,7 @@ class GameSpaceService : Service() {
     private fun startEngine(pkg: String) {
         val mode = GameSpaceSettings.engineMode(this)
         if (mode == FpsEngine.MODE_OFF || !FpsEngine.isAvailable()) return
-        engine = FpsEngine(prefs, pkg, mode, GameSpaceSettings.enginePriority(this))
+        engine = FpsEngine(prefs, pkg, mode, GameSpaceSettings.enginePriority(this)) { gamePid(pkg) }
             .takeIf { it.start() }
     }
 
@@ -714,6 +714,14 @@ class GameSpaceService : Service() {
         } catch (e: Exception) {
             Log.e(TAG, "Screenshot failed", e)
         }
+    }
+
+    /** Main process of [pkg] (named like the package), for the render boost. */
+    private fun gamePid(pkg: String): Int? = try {
+        getSystemService(ActivityManager::class.java).runningAppProcesses
+            ?.firstOrNull { it.processName == pkg }?.pid
+    } catch (e: Exception) {
+        null
     }
 
     private fun homePackage(): String? = try {
