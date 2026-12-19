@@ -88,7 +88,7 @@ class FpsEngine(
     private var gpuFloor = -1
     private var gpuFloorUntil = 0L
     private var gpuLimitedLogged = 0L
-    private val learnedKey = "engine_v2_max_level_$pkg"
+    private val learnedKey = "engine_v3_max_level_$pkg"
 
     private var dev: FileOutputStream? = null
     private var target = if (mode >= MIN_TARGET) mode else 0
@@ -98,6 +98,9 @@ class FpsEngine(
     private var baseSamples = 0
     private var shortStreak = 0
     private val strikes = IntArray(RATIOS.size)
+    /** A level suspected after backing off, until the frames say whether it was ours. */
+    private var suspect = 0
+    private val strikeAt = LongArray(RATIOS.size)
     private var level = 0
     private var learnedMax = maxLevel
     private var lastChange = 0L
@@ -142,6 +145,7 @@ class FpsEngine(
         learnedMax = old.learnedMax
         raiseTicks = 0
         shortStreak = 0
+        suspect = 0
     }
 
     // Session numbers
@@ -314,6 +318,27 @@ class FpsEngine(
                 (if (gpuFloor >= 0) " gpuFloor=$gpuFloor" else ""))
         }
 
+        // A suspected level is judged on the first full window after backing off:
+        // only if the frames came straight back was it our ceiling. Still short
+        // with fewer ceilings: the game dipped by itself (heavy scene), not ours.
+        // A ceiling that really hurts fails every cycle, so two strikes must fall
+        // within [STRIKE_WINDOW_MS]; a chance overlap with a dip rarely repeats.
+        if (suspect > 0) {
+            if (med >= shortBelow) {
+                if (now - strikeAt[suspect] > STRIKE_WINDOW_MS) strikes[suspect] = 0
+                strikeAt[suspect] = now
+                if (++strikes[suspect] >= STRIKES && suspect - 1 < learnedMax) {
+                    learnedMax = suspect - 1
+                    Log.i(TAG, "Level $suspect too low for $pkg (recovered at level $level), " +
+                        "limit now $learnedMax")
+                }
+            } else {
+                Log.i(TAG, "Level $suspect not blamed for $pkg: still short at level $level " +
+                    "(fps=${med.toInt()} goal=${goal.toInt()})")
+            }
+            suspect = 0
+        }
+
         shortStreak = if (med < shortBelow) shortStreak + 1 else 0
         val gpuBound = gpuIdx != null && gpuWindow.sorted()[WINDOW / 2] >= GPU_BUSY
         if (gpuFloor >= 0 && now >= gpuFloorUntil && med >= shortBelow) setGpuFloor(-1)
@@ -334,12 +359,9 @@ class FpsEngine(
             }
             shortStreak >= shortsToBackOff && level > 0 -> {
                 shortStreak = 0
-                // Twice at the same level right after lowering: not just the game's jitter.
-                if (now - lastStepDown < BLAME_MS && ++strikes[level] >= STRIKES) {
-                    learnedMax = level - 1
-                    Log.i(TAG, "Level $level too low for $pkg (fps=${med.toInt()} " +
-                        "goal=${goal.toInt()}), limit now $learnedMax")
-                }
+                // Short right after lowering: suspect this level, judged once the
+                // frames at the level we go back to are in.
+                if (now - lastStepDown < BLAME_MS) suspect = level
                 setLevel((level - 2).coerceAtLeast(0), now)
                 cooldownUntil = now + COOLDOWN_MS
             }
@@ -481,6 +503,7 @@ class FpsEngine(
         private const val BLAME_MS = 10_000L    // a drop this soon after lowering is ours
         private const val COOLDOWN_MS = 20_000L
         private const val STRIKES = 2
+        private const val STRIKE_WINDOW_MS = 120_000L // both strikes on a level within this
         private const val CALIBRATION = 10      // seconds without ceilings before the first step
         private const val MIN_STAT_TICKS = 60   // 1 min
         private const val STATUS_EVERY = 15
