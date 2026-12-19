@@ -106,6 +106,43 @@ class FpsEngine(
     private var raiseRate = 0
     private var raiseTicks = 0
     private var ticks = 0
+    /** No learning until then: the game is still loading after coming back. */
+    private var settleUntil = 0L
+
+    /**
+     * What the engine has learned, one copy per tick for the last [ROLLBACK_TICKS]
+     * seconds. The game service notices a closed or hidden game a few seconds late,
+     * and in those seconds the frame rate is another app's (the launcher runs at
+     * 120): pause() goes back to the copy from before them.
+     */
+    private class Learned(
+        val target: Int, val base: Double, val jitter: Double, val baseSamples: Int,
+        val strikes: IntArray, val level: Int, val learnedMax: Int,
+    )
+    private val history = ArrayDeque<Learned>()
+
+    private fun remember() {
+        history.addLast(Learned(target, base, jitter, baseSamples, strikes.copyOf(), level, learnedMax))
+        while (history.size > ROLLBACK_TICKS) history.removeFirst()
+    }
+
+    private fun rollBack() {
+        val old = history.firstOrNull() ?: return
+        history.clear()
+        if (old.target != target || old.level != level || old.learnedMax != learnedMax) {
+            Log.i(TAG, "Rolled back the last ${ROLLBACK_TICKS}s for $pkg: target $target->${old.target} " +
+                "level $level->${old.level} limit $learnedMax->${old.learnedMax}")
+        }
+        target = old.target
+        base = old.base
+        jitter = old.jitter
+        baseSamples = old.baseSamples
+        old.strikes.copyInto(strikes)
+        level = old.level
+        learnedMax = old.learnedMax
+        raiseTicks = 0
+        shortStreak = 0
+    }
 
     // Session numbers
     private var statTicks = 0
@@ -149,6 +186,7 @@ class FpsEngine(
             Log.w(TAG, "close failed", e)
         }
         dev = null
+        rollBack() // the last seconds may be another app's frames (no-op after pause)
         prefs.edit().putInt(learnedKey, learnedMax).apply()
         Log.i(TAG, "Stopped for $pkg at level $level")
     }
@@ -167,6 +205,7 @@ class FpsEngine(
         }
         dev = null
         gpuFloor = -1
+        rollBack()
         Log.i(TAG, "Paused for $pkg at level $level")
     }
 
@@ -186,8 +225,10 @@ class FpsEngine(
         level = 0
         if (keep > 0) setLevel(keep, SystemClock.elapsedRealtime())
         lastChange = SystemClock.elapsedRealtime()
+        settleUntil = lastChange + SETTLE_MS
         window.clear()
         gpuWindow.clear()
+        history.clear()
         Log.i(TAG, "Resumed for $pkg at level $level")
         handler.post(tick)
         return dev != null
@@ -224,6 +265,8 @@ class FpsEngine(
 
         val med = window.sorted()[WINDOW / 2].toDouble()
         val now = SystemClock.elapsedRealtime()
+        if (now < settleUntil) return
+        remember()
 
         detectTarget(med)
         // Base: what the game reaches without ceilings (loading dips excluded).
@@ -231,13 +274,15 @@ class FpsEngine(
         // rate (lobby at 120, battle at 60) moves the base, not the tolerance.
         if (level == 0 && med >= base * TRANSITION) {
             val spread = (window.max() - window.min()) / 2.0
+            // A loading dip inside the window is not the game's jitter.
+            val clean = window.min() >= base * TRANSITION
             when {
                 baseSamples == 0 -> { base = med; jitter = spread }
                 // Pinned on one rate: that is what this scene runs at, take it now.
                 spread <= PINNED -> base = med
                 else -> base += (med - base) * BASE_ALPHA
             }
-            if (baseSamples > 0) jitter += (spread - jitter) * BASE_ALPHA
+            if (baseSamples > 0 && clean) jitter += (spread - jitter) * BASE_ALPHA
             baseSamples++
         } else if (level > 0 && baseSamples > 0 && med > base) {
             // Reached even with our ceilings, so the game can do at least this:
@@ -430,6 +475,8 @@ class FpsEngine(
         private const val TICK_MS = 1_000L
         private const val WINDOW = 5            // seconds, median
         private const val AUTO_CONFIRM = 3      // seconds on a new cap before taking it
+        private const val ROLLBACK_TICKS = 8    // seconds undone on pause (another app's frames)
+        private const val SETTLE_MS = 8_000L    // no learning right after resuming
         private const val HOLD_MS = 8_000L      // steady this long before lowering
         private const val BLAME_MS = 10_000L    // a drop this soon after lowering is ours
         private const val COOLDOWN_MS = 20_000L
