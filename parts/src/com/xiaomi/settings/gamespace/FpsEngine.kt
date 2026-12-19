@@ -36,6 +36,12 @@ import java.io.IOException
  *    stepping down to the same level, it is too low for this game: remember it.
  *  - Median at the goal for [HOLD_MS]: lower the ceiling one step.
  *
+ * v3.3: games dip on their own every few seconds, so one dip after lowering is
+ * not proof. A level is only blamed (learned limit) when arrivals there come out
+ * short far more often than arrivals below; a level that fails on arrival is
+ * just not retried for a while. While the cap is well above what the game
+ * shows, a short probe without ceilings each minute keeps the base honest.
+ *
  * v2 (needs hanita_pacer v2 for the touch part):
  *  - GPU aware: when frames come up short because the GPU is the one that is
  *    full, the CPU ceilings are not blamed. If the GPU is busy but still clocked
@@ -88,7 +94,7 @@ class FpsEngine(
     private var gpuFloor = -1
     private var gpuFloorUntil = 0L
     private var gpuLimitedLogged = 0L
-    private val learnedKey = "engine_v3_max_level_$pkg"
+    private val learnedKey = "engine_v33_max_level_$pkg"
 
     private var dev: FileOutputStream? = null
     private var target = if (mode >= MIN_TARGET) mode else 0
@@ -97,14 +103,41 @@ class FpsEngine(
     private var jitter = 0.0
     private var baseSamples = 0
     private var shortStreak = 0
-    private val strikes = IntArray(RATIOS.size)
-    /** A level suspected after backing off, until the frames say whether it was ours. */
-    private var suspect = 0
-    private val strikeAt = LongArray(RATIOS.size)
+    /**
+     * Games like Nikke dip every few seconds on their own, so a dip after lowering
+     * proves nothing. What does: the first judgment after arriving at a level
+     * (fresh frames, a random moment of the game). A natural dip lands there as
+     * often at any level; a ceiling that hurts makes it short almost every time.
+     * Per level: arrivals by stepping down the ceiling (those after backing off
+     * land inside the same dip), and how many of them were judged short.
+     */
+    private val visits = IntArray(RATIOS.size)
+    private val shortVisits = IntArray(RATIOS.size)
+    private var fresh = false
+    /**
+     * Per-session, per-scene memory: a level judged short on arrival is not tried
+     * again for a while (doubling up to [RETRY_MAX_MS]); one that works resets it.
+     * Unlike the learned limit this forgets on its own, so a level that only
+     * hurts in one scene (the lobby) is not given up for the rest (battles).
+     */
+    private val retryAt = LongArray(RATIOS.size)
+    private val retryWait = LongArray(RATIOS.size)
+    /** Since when the frame rate sits under half the goal (0 = it does not). */
+    private var collapsedSince = 0L
+
+    /**
+     * Probe: with ceilings on, the base can only be seen going up when the game
+     * reaches more anyway. A scene that could run faster (lobby at 120 after a
+     * battle at 60) but is held down by a ceiling looks just like "at the goal".
+     * While the cap is well above the base, drop every ceiling for one window
+     * every [PROBE_EVERY_MS] to measure it (one window), then go back.
+     */
+    private var probeReturn = -1
+    private var probeBase = 0.0
+    private var nextProbeAt = 0L
     private var level = 0
     private var learnedMax = maxLevel
     private var lastChange = 0L
-    private var lastStepDown = 0L
     private var cooldownUntil = 0L
     private var raiseRate = 0
     private var raiseTicks = 0
@@ -120,12 +153,12 @@ class FpsEngine(
      */
     private class Learned(
         val target: Int, val base: Double, val jitter: Double, val baseSamples: Int,
-        val strikes: IntArray, val level: Int, val learnedMax: Int,
+        val visits: IntArray, val shortVisits: IntArray, val level: Int, val learnedMax: Int,
     )
     private val history = ArrayDeque<Learned>()
 
     private fun remember() {
-        history.addLast(Learned(target, base, jitter, baseSamples, strikes.copyOf(), level, learnedMax))
+        history.addLast(Learned(target, base, jitter, baseSamples, visits.copyOf(), shortVisits.copyOf(), level, learnedMax))
         while (history.size > ROLLBACK_TICKS) history.removeFirst()
     }
 
@@ -140,12 +173,14 @@ class FpsEngine(
         base = old.base
         jitter = old.jitter
         baseSamples = old.baseSamples
-        old.strikes.copyInto(strikes)
+        old.visits.copyInto(visits)
+        old.shortVisits.copyInto(shortVisits)
         level = old.level
         learnedMax = old.learnedMax
         raiseTicks = 0
         shortStreak = 0
-        suspect = 0
+        fresh = false
+        probeReturn = -1
     }
 
     // Session numbers
@@ -297,9 +332,36 @@ class FpsEngine(
             else if (med > base + 2 * jitter + 1) base += (med - base) * BASE_ALPHA
         }
         if (baseSamples < CALIBRATION) return
+        if (probeReturn >= 0) {
+            // A full window without ceilings: what the game reaches right now.
+            val rose = med > probeBase + 2 * jitter + 1
+            if (rose) base = med
+            nextProbeAt = now + PROBE_EVERY_MS
+            if (rose) Log.i(TAG, "Probe for $pkg: base ${probeBase.toInt()} -> ${base.toInt()}")
+            val back = probeReturn
+            probeReturn = -1
+            setLevel(back, now)
+            return
+        }
+        if (target > 0 && level > 0 && base < target * (1 - SNAP) && now >= cooldownUntil) {
+            if (nextProbeAt == 0L) nextProbeAt = now + PROBE_EVERY_MS
+            else if (now >= nextProbeAt) {
+                probeReturn = level
+                probeBase = base
+                setLevel(0, now)
+                return
+            }
+        }
         // No cap found (yet, or an uncapped game): what it reaches is the goal.
         val goal = if (target > 0) minOf(target.toDouble(), base) else base
-        if (med < goal * TRANSITION) return // loading screen, menu, cutscene
+        // Under half the goal is usually a loading screen, menu or cutscene: ignored.
+        // With our ceilings on, though, it can be them halving the game (a frame
+        // limited scene that misses its rate drops to half): right on arriving at a
+        // level, or for longer than [COLLAPSE_MS], it counts as short.
+        val collapsed = med < goal * TRANSITION
+        if (!collapsed) collapsedSince = 0L else if (collapsedSince == 0L) collapsedSince = now
+        val collapseIsOurs = collapsed && level > 0 && (fresh || now - collapsedSince >= COLLAPSE_MS)
+        if (collapsed && !collapseIsOurs) return
         // The game's own jitter widens the tolerance, but never past maxSlack.
         val slack = (2 * jitter + 1).coerceIn(goal * (1 - tolerance), goal * maxSlack)
         val shortBelow = goal - slack
@@ -318,28 +380,20 @@ class FpsEngine(
                 (if (gpuFloor >= 0) " gpuFloor=$gpuFloor" else ""))
         }
 
-        // A suspected level is judged on the first full window after backing off:
-        // only if the frames came straight back was it our ceiling. Still short
-        // with fewer ceilings: the game dipped by itself (heavy scene), not ours.
-        // A ceiling that really hurts fails every cycle, so two strikes must fall
-        // within [STRIKE_WINDOW_MS]; a chance overlap with a dip rarely repeats.
-        if (suspect > 0) {
-            if (med >= shortBelow) {
-                if (now - strikeAt[suspect] > STRIKE_WINDOW_MS) strikes[suspect] = 0
-                strikeAt[suspect] = now
-                if (++strikes[suspect] >= STRIKES && suspect - 1 < learnedMax) {
-                    learnedMax = suspect - 1
-                    Log.i(TAG, "Level $suspect too low for $pkg (recovered at level $level), " +
-                        "limit now $learnedMax")
-                }
+        if (fresh) {
+            fresh = false
+            visits[level]++
+            if (med < shortBelow || collapseIsOurs) {
+                shortVisits[level]++
+                retryWait[level] = (retryWait[level] * 2).coerceIn(RETRY_MIN_MS, RETRY_MAX_MS)
+                retryAt[level] = now + retryWait[level]
             } else {
-                Log.i(TAG, "Level $suspect not blamed for $pkg: still short at level $level " +
-                    "(fps=${med.toInt()} goal=${goal.toInt()})")
+                retryWait[level] = 0
             }
-            suspect = 0
         }
 
-        shortStreak = if (med < shortBelow) shortStreak + 1 else 0
+        shortStreak = if (collapseIsOurs) shortsToBackOff
+            else if (med < shortBelow) shortStreak + 1 else 0
         val gpuBound = gpuIdx != null && gpuWindow.sorted()[WINDOW / 2] >= GPU_BUSY
         if (gpuFloor >= 0 && now >= gpuFloorUntil && med >= shortBelow) setGpuFloor(-1)
         when {
@@ -359,16 +413,14 @@ class FpsEngine(
             }
             shortStreak >= shortsToBackOff && level > 0 -> {
                 shortStreak = 0
-                // Short right after lowering: suspect this level, judged once the
-                // frames at the level we go back to are in.
-                if (now - lastStepDown < BLAME_MS) suspect = level
+                judge(level)
                 setLevel((level - 2).coerceAtLeast(0), now)
                 cooldownUntil = now + COOLDOWN_MS
             }
             med >= shortBelow + 1 && now - lastChange >= HOLD_MS &&
-                now >= cooldownUntil && level < minOf(maxLevel, learnedMax) -> {
+                now >= cooldownUntil && level < minOf(maxLevel, learnedMax) &&
+                now >= retryAt[level + 1] -> {
                 setLevel(level + 1, now)
-                lastStepDown = now
             }
         }
     }
@@ -397,13 +449,36 @@ class FpsEngine(
         }
     }
 
+    /**
+     * Blames [l] when arrivals there are judged short far more often than
+     * arrivals at the levels below (the game's own dips, measured the same way).
+     */
+    private fun judge(l: Int) {
+        if (l - 1 >= learnedMax || visits[l] < MIN_VISITS) return
+        var v0 = 0
+        var s0 = 0
+        for (i in 0 until l) {
+            v0 += visits[i]
+            s0 += shortVisits[i]
+        }
+        val frac = shortVisits[l].toDouble() / visits[l]
+        val ref = (s0 + 1.0) / (v0 + 2.0) // no arrivals below yet: assume one in two
+        if (frac >= BLAME_FRACTION && frac >= ref + BLAME_MARGIN) {
+            learnedMax = l - 1
+            Log.i(TAG, "Level $l too low for $pkg: short on ${shortVisits[l]} of ${visits[l]} " +
+                "arrivals vs $s0 of $v0 below, limit now $learnedMax")
+        }
+    }
+
     private fun setLevel(newLevel: Int, now: Long) {
         if (newLevel == level) return
         for (c in clusters) {
             if (!write("cpu ${c.cpu} 0 ${c.ceilingKhz(newLevel)}")) return
         }
+        fresh = newLevel > level
         level = newLevel
         lastChange = now
+        collapsedSince = 0L
         window.clear() // judge the new level on fresh frames only
     }
 
@@ -500,10 +575,14 @@ class FpsEngine(
         private const val ROLLBACK_TICKS = 8    // seconds undone on pause (another app's frames)
         private const val SETTLE_MS = 8_000L    // no learning right after resuming
         private const val HOLD_MS = 8_000L      // steady this long before lowering
-        private const val BLAME_MS = 10_000L    // a drop this soon after lowering is ours
         private const val COOLDOWN_MS = 20_000L
-        private const val STRIKES = 2
-        private const val STRIKE_WINDOW_MS = 120_000L // both strikes on a level within this
+        private const val MIN_VISITS = 4        // arrivals at a level before it can be blamed
+        private const val BLAME_FRACTION = 0.8  // short on at least this share of them...
+        private const val BLAME_MARGIN = 0.3    // ...and clearly more than the levels below
+        private const val RETRY_MIN_MS = 30_000L
+        private const val RETRY_MAX_MS = 240_000L
+        private const val PROBE_EVERY_MS = 60_000L
+        private const val COLLAPSE_MS = 10_000L // under half the goal this long with ceilings: ours
         private const val CALIBRATION = 10      // seconds without ceilings before the first step
         private const val MIN_STAT_TICKS = 60   // 1 min
         private const val STATUS_EVERY = 15
